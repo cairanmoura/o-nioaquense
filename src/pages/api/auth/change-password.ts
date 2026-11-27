@@ -17,8 +17,8 @@ export const POST: APIRoute = async ({ request, locals, redirect }) => {
     return redirect('/admin/login', 302);
   }
 
-  if (session.isDemo || !locals.supabase) {
-    return redirect('/admin/perfil?erro=demo', 302);
+  if (!locals.supabase) {
+    return redirect('/admin/perfil?erro=config', 302);
   }
 
   const form = await request.formData();

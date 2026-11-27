@@ -8,22 +8,16 @@
  * requisicoes; quem autoriza e' o servidor, usando o perfil lido do banco.
  */
 
-import { demoStore, DEMO_ADMIN_ID, DEMO_COLUMNIST_ID } from './demo-store';
 import { getSupabaseCredentials } from './supabase/server';
 import type { Profile } from './types';
-
-/** Cookie do modo demonstracao (so existe quando o Supabase nao esta configurado). */
-export const DEMO_COOKIE = 'onioaquense_demo';
 
 export type AdminRole = 'admin' | 'columnist';
 
 export interface AdminSession {
-  /** Id do usuario (auth.uid) ou do perfil de demonstracao. */
+  /** Id do usuario (auth.uid). */
   id: string;
   email: string;
   profile: Profile;
-  /** `true` quando a sessao veio do modo demonstracao (sem Supabase). */
-  isDemo: boolean;
 }
 
 /** O Supabase esta configurado neste ambiente? */
@@ -69,46 +63,22 @@ async function loadProfile(locals: App.Locals, userId: string): Promise<Profile 
 
 /**
  * Resolve a sessao administrativa.
- * - Com Supabase: valida o token (getSession) e le o perfil no banco.
- * - Sem Supabase: aceita o cookie de demonstracao.
+ * Valida o token (getSession) e le o perfil no banco. Sem Supabase configurado
+ * nao ha sessao possivel (o modo demonstracao foi removido).
  */
-export async function resolveAdminSession(
-  locals: App.Locals,
-  demoCookieValue?: string,
-): Promise<AdminSession | null> {
-  if (isSupabaseConfigured(locals)) {
-    const { session, user } = await locals.getSession();
-    if (!session || !user) return null;
+export async function resolveAdminSession(locals: App.Locals): Promise<AdminSession | null> {
+  if (!isSupabaseConfigured(locals)) return null;
 
-    const profile = await loadProfile(locals, user.id);
-    if (!profile || !profile.active) return null;
+  const { session, user } = await locals.getSession();
+  if (!session || !user) return null;
 
-    return {
-      id: user.id,
-      email: user.email ?? '',
-      profile,
-      isDemo: false,
-    };
-  }
-
-  /* ---- Modo demonstracao ---- */
-  if (!demoCookieValue) return null;
-
-  const profileId =
-    demoCookieValue === 'admin'
-      ? DEMO_ADMIN_ID
-      : demoCookieValue === 'columnist'
-        ? DEMO_COLUMNIST_ID
-        : demoCookieValue;
-
-  const profile = demoStore.findProfile(profileId);
+  const profile = await loadProfile(locals, user.id);
   if (!profile || !profile.active) return null;
 
   return {
-    id: profile.id,
-    email: `${profile.slug}@exemplo.onioaquense.com.br`,
+    id: user.id,
+    email: user.email ?? '',
     profile,
-    isDemo: true,
   };
 }
 

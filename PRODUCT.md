@@ -168,8 +168,8 @@ Editorial-commercial separation is a stated house rule, not a slogan.
 - Full implementation in `src/`: the portal, the admin panel, the API routes, and the queue/cron
   handlers in `src/worker.ts`.
 - Schema, RLS and triggers in `supabase/migrations/`; PWA, icons and brand files in `public/`.
-- Real data only: `src/lib/mock-data.ts` keeps only empty arrays (a leftover of the old demo mode)
-  and serves no content.
+- Real data only: the old demo mode and its mock-data module were removed on 27/11/2026; without
+  Supabase the portal shows empty states and the panel refuses login.
 - Editorial/legal pages already written: `/politica-editorial`, `/expediente`, `/privacidade`,
   `/termos`, `/anuncie`. The contact data on `/expediente` is the newsroom's real contact data.
 - Reference documents: `docs/vereadores-nioaque.md` (the nine councilors' names and identifiers)

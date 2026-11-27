@@ -14,8 +14,7 @@
     "astro": "astro",
     "db:push": "supabase db push",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --local > src/lib/database.types.ts",
-    "placeholders": "node scripts/generate-placeholders.mjs"
+    "db:types": "supabase gen types typescript --local > src/lib/database.types.ts"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^12.6.13",

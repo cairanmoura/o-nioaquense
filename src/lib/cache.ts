@@ -99,7 +99,7 @@ export function isCacheable(request: Request, method = request.method): boolean 
 
   // Nunca cachear quem esta autenticado (previa do painel).
   if (request.headers.has('authorization')) return false;
-  if (request.headers.get('cookie')?.includes('sb-') || request.headers.get('cookie')?.includes('onioaquense_demo')) {
+  if (request.headers.get('cookie')?.includes('sb-')) {
     return false;
   }
 

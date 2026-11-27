@@ -16,5 +16,8 @@
 *.woff binary
 *.woff2 binary
 
+# Arquivos-fonte do Vectorcraft (logo e cavaleiro): guardados byte a byte
+*.vectorcraft binary
+
 # Lockfiles: sem conversao
 package-lock.json -diff

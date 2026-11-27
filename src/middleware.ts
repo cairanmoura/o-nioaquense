@@ -1,5 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
-import { DEMO_COOKIE, resolveAdminSession } from './lib/auth';
+import { resolveAdminSession } from './lib/auth';
 import { CACHE_POLICIES, applyCacheHeaders, getEdgeCache, isCacheable, policyForPath } from './lib/cache';
 import { createSupabaseServerClient } from './lib/supabase/server';
 
@@ -16,7 +16,7 @@ import { createSupabaseServerClient } from './lib/supabase/server';
  *    com `s-maxage` + `stale-while-revalidate` (picos de trafego sem custo).
  *
  * Se as chaves do Supabase ainda nao estiverem configuradas, o cliente e'
- * `null` e o portal funciona 100% com os dados mock de `src/lib/mock-data.ts`.
+ * `null`: o portal mostra estados vazios e o painel nao aceita login.
  */
 /** Ultima renovacao em segundo plano por pagina (por isolate). */
 const refreshing = new Map<string, number>();
@@ -57,8 +57,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     const isPasswordRoute =
       pathname === '/admin/recuperar-senha' || pathname === '/admin/redefinir-senha';
 
-    const demoCookie = context.cookies.get(DEMO_COOKIE)?.value;
-    const session = await resolveAdminSession(context.locals, demoCookie);
+    const session = await resolveAdminSession(context.locals);
 
     context.locals.adminUser = session;
 

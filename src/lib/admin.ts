@@ -8,8 +8,9 @@ import { CATEGORY_LABELS } from './categories';
  * O banco (RLS) e' a ultima linha de defesa; aqui ensuring que a UX
  * e a logica de negocio nao dependem do client.
  *
- * Quando o Supabase esta configurado, usa o banco. Caso contrario, usa o
- * `demo-store` (memoria) para permitir revisar o painel sem credenciais.
+ * Depende do Supabase: sem banco configurado, a leitura devolve listas vazias e
+ * as mutacoes falham com erro claro (o modo demonstracao foi removido pela regra
+ * de zero dados ficticios).
  */
 
 import {
@@ -19,7 +20,6 @@ import {
   ValidationError,
   type AdminSession,
 } from './auth';
-import { demoStore } from './demo-store';
 import { uniqueSlug } from './slug';
 import type {
   AdOfferType,
@@ -45,6 +45,11 @@ export const SCOPE_OPTIONS: { value: ArticleScope; label: string }[] = [
 ];
 
 export const CATEGORY_OPTIONS = CATEGORY_LABELS;
+
+/** Sem Supabase nao ha onde gravar. */
+function semBanco(): never {
+  throw new Error('Supabase nao configurado: o painel precisa do banco para gravar.');
+}
 
 /* -------------------------------------------------------------------------- */
 /* Leitura                                                                    */
@@ -85,14 +90,7 @@ async function loadAll(locals: App.Locals): Promise<AdminData> {
     };
   }
 
-  return {
-    articles: demoStore.listArticles(),
-    profiles: demoStore.listProfiles(),
-    submissions: demoStore.listSubmissions(),
-    utilities: demoStore.listUtilities(),
-    ads: demoStore.listAds(),
-    busSchedules: demoStore.listBusSchedules(),
-  };
+  return { articles: [], profiles: [], submissions: [], utilities: [], ads: [], busSchedules: [] };
 }
 
 function mapArticle(row: Record<string, unknown>): Article {
@@ -463,11 +461,7 @@ export async function saveArticle(
     return { article: mapArticle(result.data as Record<string, unknown>), coerced };
   }
 
-  const saved = existing
-    ? demoStore.updateArticle(payload.id, payload)
-    : demoStore.createArticle(payload);
-
-  return { article: saved!, coerced };
+  return semBanco();
 }
 
 function slugOrGenerate(
@@ -519,10 +513,7 @@ export async function publishArticle(
     return mapArticle(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateArticle(id, {
-    status: 'published',
-    published_at: article.published_at ?? now,
-  })!;
+  return semBanco();
 }
 
 /** Devolve a materia para rascunho (rejeicao na fila de revisao). */
@@ -547,7 +538,7 @@ export async function returnArticleToDraft(
     return mapArticle(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateArticle(id, { status: 'draft', published_at: null })!;
+  return semBanco();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -592,7 +583,7 @@ export async function updateOwnProfile(
     return mapProfile(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateProfile(session.profile.id, patch)!;
+  return semBanco();
 }
 
 export interface ColumnistInput {
@@ -661,20 +652,7 @@ export async function createColumnist(
     return mapProfile(profile as Record<string, unknown>);
   }
 
-  const profile: Profile = {
-    id: crypto.randomUUID(),
-    full_name: input.full_name.trim(),
-    slug,
-    role: 'columnist',
-    column_name: input.column_name?.trim() || null,
-    bio: input.bio?.trim() || null,
-    avatar_url: null,
-    social_links: {},
-    can_publish_directly: Boolean(input.can_publish_directly),
-    active: true,
-  };
-
-  return demoStore.createProfile(profile);
+  return semBanco();
 }
 
 /** Liga/desliga a chave "Pode publicar direto" e ativa/desativa o colunista. */
@@ -707,7 +685,7 @@ export async function updateColumnist(
     return mapProfile(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateProfile(id, patch)!;
+  return semBanco();
 }
 
 /**
@@ -773,7 +751,7 @@ export async function updateSubmission(
     return mapSubmission(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateSubmission(id, { status })!;
+  return semBanco();
 }
 
 export async function updateUtility(
@@ -798,7 +776,7 @@ export async function updateUtility(
     return mapUtility(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateUtility(id, patch)!;
+  return semBanco();
 }
 
 export async function toggleAd(
@@ -823,7 +801,7 @@ export async function toggleAd(
     return mapAd(updated as Record<string, unknown>);
   }
 
-  return demoStore.updateAd(id, { active })!;
+  return semBanco();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -904,7 +882,7 @@ export async function createAd(
     return mapAd(data as Record<string, unknown>);
   }
 
-  return demoStore.createAd(ad);
+  return semBanco();
 }
 
 /** Atualiza os dados de um anuncio existente. */
@@ -945,7 +923,7 @@ export async function updateAd(
     return mapAd(data as Record<string, unknown>);
   }
 
-  return demoStore.updateAd(id, patch as Partial<LocalAd>)!;
+  return semBanco();
 }
 
 /** Exclui um anuncio local (somente a redacao / editor-chefe). */
@@ -1020,24 +998,7 @@ export async function upsertWeeklyUtilities(
       continue;
     }
 
-    const existing = demoStore
-      .listUtilities()
-      .find((item) => item.duty_date === entry.duty_date);
-
-    if (existing) {
-      saved.push(demoStore.updateUtility(existing.id, payload)!);
-    } else {
-      const created: PublicUtility = {
-        id: crypto.randomUUID(),
-        ...payload,
-        alert_active: false,
-        alert_message: null,
-        alert_level: 'info',
-        bus_schedule_html: null,
-      };
-      demoStore.createUtility(created);
-      saved.push(created);
-    }
+    semBanco();
   }
 
   return saved;
@@ -1098,7 +1059,7 @@ export async function createBusSchedule(
     return mapBusSchedule(data as Record<string, unknown>);
   }
 
-  return demoStore.createBusSchedule(schedule);
+  return semBanco();
 }
 
 /** Atualiza uma linha de onibus. */
@@ -1134,7 +1095,7 @@ export async function updateBusSchedule(
     return mapBusSchedule(data as Record<string, unknown>);
   }
 
-  return demoStore.updateBusSchedule(id, patch as Partial<BusSchedule>)!;
+  return semBanco();
 }
 
 /** Remove uma linha de onibus. */
@@ -1153,7 +1114,7 @@ export async function deleteBusSchedule(
     return true;
   }
 
-  return demoStore.deleteBusSchedule(id);
+  return semBanco();
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1237,7 +1198,7 @@ export async function convertSubmissionToDraft(
     if (error) throw new Error(error.message);
     savedArticle = mapArticle(inserted as Record<string, unknown>);
   } else {
-    savedArticle = demoStore.createArticle(article);
+    semBanco();
   }
 
   const savedSubmission = await updateSubmission(locals, session, id, 'converted_to_article');
@@ -1253,5 +1214,5 @@ export async function deleteArticle(locals: App.Locals, session: AdminSession, i
     if (error) throw new Error(error.message);
     return;
   }
-  (demoStore as any).deleteArticle?.(id);
+  semBanco();
 }

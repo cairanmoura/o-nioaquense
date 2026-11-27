@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 
 import { readPayload, requireSession, jsonOk, toErrorResponse } from '../../../lib/api';
-import { demoStore } from '../../../lib/demo-store';
 import { isSupabaseConfigured } from '../../../lib/auth';
 
 /**
@@ -13,8 +12,8 @@ import { isSupabaseConfigured } from '../../../lib/auth';
  * bytes irem para a rede. Aqui o servidor apenas recebe o arquivo ja
  * otimizado e guarda:
  *
- *  - com Supabase: no bucket `covers` (Storage), devolvendo a URL publica;
- *  - sem Supabase: no armazenamento em memoria do modo demonstracao.
+ * no bucket `covers` do Supabase Storage, devolvendo a URL publica. Sem
+ * Supabase configurado o upload e' recusado.
  */
 export const POST: APIRoute = async ({ request, locals }) => {
   try {
@@ -57,11 +56,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return jsonOk({ url: publicUrl.publicUrl, sizeKb });
     }
 
-    /* ---- Modo demonstracao ---- */
-    const id = crypto.randomUUID();
-    demoStore.saveAsset(id, mime, dataUrl);
-
-    return jsonOk({ url: `/api/demo/asset/${id}`, sizeKb, demo: true });
+    return jsonOk({ error: 'Supabase nao configurado: nao ha onde guardar a imagem.' }, 503);
   } catch (error) {
     return toErrorResponse(error);
   }

@@ -114,7 +114,6 @@ export const GET: APIRoute = async ({ request, locals }) => {
                 can_publish_directly: profile.can_publish_directly ?? false,
                 active: profile.active ?? false,
               },
-              isDemo: false,
             };
           }
         }

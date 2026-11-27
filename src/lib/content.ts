@@ -2,17 +2,15 @@
  * Camada de conteudo do portal.
  *
  * Regra: se o Supabase estiver configurado e responder, lemos do banco;
- * caso contrario, caimos nos dados mock de `src/lib/mock-data.ts`.
- * Assim da para ver o site funcionando antes de ter as chaves de producao.
+ * caso contrario, devolvemos listas vazias e a pagina mostra o estado vazio
+ * (regra de zero dados ficticios: nunca inventar conteudo para preencher).
  */
 
 import type { PostgrestFilterBuilder, SupabaseClient } from '@supabase/supabase-js';
 
-import { mockReaderSubmissions } from './mock-data';
 import { cleanTitle } from './format';
 import { isPinLive } from './cover';
-import { demoStore } from './demo-store';
-import { isAdLive, pickLiveAd } from './ads';
+import { isAdLive } from './ads';
 import { fetchRSSArticles, rssToArticle } from './rss';
 import type {
   AdSlotPosition,
@@ -26,7 +24,8 @@ import type {
   ReaderSubmission,
 } from './types';
 
-export type DataSource = 'supabase' | 'mock';
+/** `vazio`: o banco nao esta configurado ou nao respondeu. */
+export type DataSource = 'supabase' | 'vazio';
 
 /* -------------------------------------------------------------------------- */
 /* Normalizadores                                                            */
@@ -136,7 +135,7 @@ function normalizeProfile(row: Record<string, unknown>): Profile {
 
 /**
  * Executa uma consulta simples e devolve `null` quando o Supabase falha.
- * (Permite cair no mock sem quebrar a pagina.)
+ * (Permite mostrar o estado vazio sem quebrar a pagina.)
  */
 type AnyFilterBuilder = PostgrestFilterBuilder<any, any, any, any, any, any>;
 
@@ -247,7 +246,7 @@ async function mergeAgencyNews(articles: Article[]): Promise<Article[]> {
   });
 }
 
-/** Monta o feed da home. Cai no mock quando o Supabase nao responde. */
+/** Monta o feed da home. Sem resposta do Supabase, so as noticias de agencia (RSS). */
 export async function getHomeFeed(locals: App.Locals): Promise<HomeFeed> {
   const supabase = locals.supabase;
 
@@ -330,36 +329,18 @@ export async function getHomeFeed(locals: App.Locals): Promise<HomeFeed> {
     }
   }
 
-  /* ---- Fallback: dados de demonstracao (em memoria) ---- */
-  const source = demoStore.listArticles();
-  let articles = source
-    .filter((article) => article.status === 'published')
-    .sort(
-      (a, b) =>
-        new Date(b.published_at ?? b.created_at).getTime() -
-        new Date(a.published_at ?? a.created_at).getTime(),
-    );
-
-  articles = await mergeAgencyNews(articles);
-
-  const adsBySlot: Partial<Record<AdSlotPosition, LocalAd>> = {};
-
-  // So entra no ar o anuncio ativo E dentro do periodo de veiculacao.
-  // A lista vem em ordem de cadastro: o ultimo vence o slot.
-  for (const ad of demoStore.listAds()) {
-    if (!isAdLive(ad)) continue;
-    adsBySlot[ad.slot_position] = ad;
-  }
+  /* ---- Sem banco: so noticias reais de agencia (RSS), sem anuncios nem perfis ---- */
+  const articles = await mergeAgencyNews([]);
 
   return {
     articles,
-    featured: articles.filter((article) => article.is_featured && isPinLive(article)),
-    breaking: articles.filter((article) => article.is_breaking && isPinLive(article)),
+    featured: [],
+    breaking: [],
     byScope: groupByScope(articles),
-    profiles: demoStore.listProfiles(),
-    utility: demoStore.listUtilities()[0] ?? null,
-    ads: adsBySlot,
-    source: 'mock',
+    profiles: [],
+    utility: null,
+    ads: {},
+    source: 'vazio',
   };
 }
 
@@ -382,10 +363,7 @@ export async function getAdById(locals: App.Locals, id: string): Promise<LocalAd
     if (rows?.[0]) return rows[0];
   }
 
-  // O `demoStore` nasce com os anuncios de exemplo e recebe os cadastrados
-  // pelo painel. Buscar so no `mockLocalAds` faria a rota de clique nao
-  // encontrar um anuncio recem-cadastrado e o morador cairia na home.
-  return demoStore.listAds().find((ad) => ad.id === id) ?? null;
+  return null;
 }
 
 /**
@@ -417,7 +395,7 @@ export async function getHeaderBillboard(locals: App.Locals): Promise<LocalAd | 
     return live.length > 0 ? live[live.length - 1]! : null;
   }
 
-  return pickLiveAd(demoStore.listAds(), 'header_billboard');
+  return null;
 }
 
 /** Materias do Radar Oficial (traduzidas por `category_label`). */
@@ -447,14 +425,7 @@ export async function getRegiaoArticles(locals: App.Locals): Promise<Article[]> 
     return (data as Record<string, unknown>[]).map(normalizeArticle);
   }
 
-  // Fallback: filtra no mock/demo-store
-  const all = demoStore.listArticles().filter((a) => a.status === 'published');
-  const regionCities = new Set([
-    'Jardim', 'Guia Lopes da Laguna', 'Bonito', 'Anastacio', 'Anastácio',
-    'Aquidauana', 'Sidrolandia', 'Sidrolândia', 'Maracaju', 'Miranda',
-    'Bodoquena', 'Porto Murtinho', 'BR-060', 'BR-419',
-  ]);
-  return all.filter((a) => a.scope === 'regiao' || a.local_tags.some((t) => regionCities.has(t)));
+  return [];
 }
 
 export interface ColumnistPick {
@@ -608,20 +579,7 @@ export async function getArticlePage(
     }
   }
 
-  /* ---- Fallback: dados de demonstracao (em memoria) ---- */
-  const article = demoStore.findArticleBySlug(slug) ?? null;
-  if (!article) return { article: null, author: null, related: [], source: 'mock' };
-
-  return {
-    article,
-    author: demoStore.findProfile(article.author_id) ?? null,
-    related: demoStore
-      .listArticles()
-      .filter((item) => item.status === 'published' && item.scope === article.scope)
-      .filter((item) => item.id !== article.id)
-      .slice(0, 3),
-    source: 'mock',
-  };
+  return { article: null, author: null, related: [], source: 'vazio' };
 }
 
 /** Pistas do leitor (somente admin enxerga no banco). */
@@ -650,7 +608,7 @@ export async function getReaderSubmissions(
     if (rows) return { submissions: rows, source: 'supabase' };
   }
 
-  return { submissions: mockReaderSubmissions, source: 'mock' };
+  return { submissions: [], source: 'vazio' };
 }
 
 /* -------------------------------------------------------------------------- */

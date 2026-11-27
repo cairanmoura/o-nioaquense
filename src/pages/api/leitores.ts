@@ -1,6 +1,5 @@
 import type { APIRoute } from 'astro';
 
-import { demoStore } from '../../lib/demo-store';
 import { createServiceClient, getSupabaseCredentials } from '../../lib/supabase/server';
 import { jsonError, jsonOk } from '../../lib/api';
 
@@ -105,26 +104,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return jsonOk({ ok: true, id: data?.id ?? null, photos: mediaUrls.length }, 201);
   }
 
-  /* ---------------- Modo demonstracao (sem Supabase) ---------------- */
-  const id = crypto.randomUUID();
-  const storedPhotos: string[] = [];
-
-  for (const dataUrl of photos) {
-    const assetId = `${id}-${photos.indexOf(dataUrl)}`;
-    demoStore.saveAsset(assetId, 'image/webp', dataUrl);
-    storedPhotos.push(`/api/demo/asset/${assetId}`);
-  }
-
-  demoStore.createSubmission({
-    id,
-    sender_name: senderName || 'Anônimo',
-    sender_whatsapp: whatsapp,
-    neighborhood: neighborhood || null,
-    message,
-    media_urls: storedPhotos,
-    status: 'pending',
-    created_at: new Date().toISOString(),
-  });
-
-  return jsonOk({ ok: true, id, photos: storedPhotos.length, demo: true }, 201);
+  // Sem Supabase nao ha onde guardar a pista: o leitor e' orientado a usar o WhatsApp.
+  return jsonError('Não foi possível registrar agora. Mande pelo WhatsApp.', 503);
 };

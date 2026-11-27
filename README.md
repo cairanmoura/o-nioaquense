@@ -15,7 +15,7 @@ Portal de notícias hiperlocal de **Nioaque (MS)**, com cobertura do Sul de Mato
 | 2 | Tokens de cor e fontes (hoje: design system papel/verde-mata, Bitter + Chivo; ver [Identidade visual](#identidade-visual)) | `src/styles/global.css` (bloco `@theme`) |
 | 3 | Componente `<LogoNioaquense />` (hoje: logo oficial como imagem de `public/brand/`) | `src/components/LogoNioaquense.astro` |
 | 4 | Banco PostgreSQL com RLS completo | `supabase/migrations/001_initial_schema.sql` |
-| 5 | ~~Dados mock/seed~~ removidos: regra de zero dados fictícios (`CLAUDE.md`) | `src/lib/mock-data.ts` (só listas vazias), `supabase/seed_complete.sql` (só schema) |
+| 5 | ~~Dados mock/seed~~ removidos (27/11/2026): regra de zero dados fictícios (`CLAUDE.md`) | `supabase/seed_complete.sql` (só schema) |
 
 ---
 
@@ -165,13 +165,12 @@ do resumo e o link) e o botão **"Copiar para grupos de WhatsApp"** (Clipboard A
 para navegadores sem permissão). O link usa o slug **gravado pelo servidor**, então sempre abre
 a matéria certa.
 
-### Modo demonstração (desativado na prática)
+### Sem modo demonstração
 
-O código do modo demonstração ainda existe (`src/lib/demo-store.ts`, `src/lib/mock-data.ts`,
-`src/pages/api/demo/`), mas os perfis e dados de exemplo foram removidos pela regra de zero
-dados fictícios. Sem Supabase, o painel não tem com quem entrar e o portal mostra estados
-vazios. Com Supabase configurado (produção), o modo nunca é usado. Para desenvolver o painel,
-conecte um projeto Supabase (ver [Conectando o Supabase](#conectando-o-supabase)).
+O antigo modo demonstração (perfis de exemplo e dados em memória) foi removido em 27/11/2026
+pela regra de zero dados fictícios. Sem Supabase, o login do painel avisa que o banco não está
+configurado, as gravações falham com erro claro e o portal mostra estados vazios. Para
+desenvolver o painel, conecte um projeto Supabase (ver [Conectando o Supabase](#conectando-o-supabase)).
 
 ### Storage das imagens
 
@@ -364,8 +363,8 @@ npm run deploy            # build + wrangler deploy
     where id = (select id from auth.users where email = 'voce@email.com');
    ```
 
-> **Sem chaves do Supabase o portal sobe, mas vazio**: `src/lib/content.ts` cai para
-> `src/lib/mock-data.ts`, que só tem listas vazias (zero dados fictícios).
+> **Sem chaves do Supabase o portal sobe, mas vazio**: `src/lib/content.ts` devolve listas
+> vazias (a Home mostra só as notícias de agência que vêm por RSS) e o painel não aceita login.
 >
 > **Cadastro aberto:** `supabase/config.toml` tem `enable_signup = true`, e o trigger de novo
 > usuário cria um perfil `columnist` ativo. Confira no painel do Supabase
@@ -391,7 +390,7 @@ src/
 │  ├─ RadarOficialBlock.astro  # Radar Oficial (colunata B2)
 │  ├─ GoogleAdSlot.astro / LocalAdBanner.astro / AdStrip.astro  # anuncios com altura reservada
 │  ├─ transparencia/           # PrefeituraView, CamaraView, graficos e exportacao PNG/PDF
-│  └─ admin/ · islands/ · leitores/   # ilhas React do painel e dos formularios
+│  └─ admin/ · leitores/       # ilhas React do painel e do formulario do leitor
 ├─ layouts/MainLayout.astro    # inclui o script do tema escuro no <head>
 ├─ lib/
 │  ├─ content.ts               # camada de leitura do portal (Supabase)
@@ -402,7 +401,6 @@ src/
 │  ├─ camara-*.ts              # sessoes, dados abertos e producao dos vereadores
 │  ├─ lotteries.ts / quotes.ts / weather.ts / clima*.ts
 │  ├─ auth.ts / admin.ts       # sessao + RBAC (admin | columnist) e mutacoes do painel
-│  ├─ mock-data.ts / demo-store.ts   # restos do modo demonstracao (listas vazias)
 │  └─ supabase/{server,client}.ts
 ├─ data/autoridades.json       # autoridades de Nioaque (poderes, fotos, slugs)
 ├─ pages/
@@ -414,7 +412,7 @@ src/
 │  ├─ sitemap.xml.ts · sitemap-news.xml.ts · robots.txt.ts · img.ts (capas na borda)
 │  ├─ admin/                   # painel: curadoria, fontes, materias, revisao, comentarios,
 │  │                           # leitores, anuncios, utilidade publica, transparencia, colunas
-│  └─ api/                     # admin/, ai/, auth/, cron/, ads/, comentarios, leitores, debug/, demo/
+│  └─ api/                     # admin/, ai/, auth/, cron/, ads/, comentarios, leitores, debug/scrape (x-cron-secret)
 └─ styles/global.css           # tokens Tailwind v4 (@theme), fontes e tema escuro
 
 supabase/
@@ -563,5 +561,5 @@ Entregas principais registradas no histórico do git:
 - [ ] Perfis das autoridades: fases em `docs/BACKLOG_PERFIL_AUTORIDADES.md` (TSE 2024, custo de
       gabinete, assiduidade e votações, emendas)
 - [ ] Encontrar a fonte oficial das leis municipais
-- [ ] Remover os endpoints de diagnóstico públicos (`/api/debug/env` e `/api/debug/session`) e
-      o restante da lista em `docs/LIMPEZA_PENDENTE.md`
+- [x] Remover os endpoints de diagnóstico públicos e o código morto (ver `docs/LIMPEZA_PENDENTE.md`)
+- [ ] Conferir o cadastro público no Supabase e o registro das duas migrações `002_*`

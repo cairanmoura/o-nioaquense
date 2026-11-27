@@ -98,7 +98,7 @@ function parseCookieHeader(header: string | null): { name: string; value: string
 
 /**
  * Cria o cliente Supabase amarrado aos cookies da requisicao.
- * Retorna `null` quando as chaves ainda nao foram configuradas (modo mock).
+ * Retorna `null` quando as chaves ainda nao foram configuradas (o portal fica vazio).
  */
 export function createSupabaseServerClient(context: ServerContext): SupabaseClient | null {
   const credentials = getSupabaseCredentials(context.locals);
