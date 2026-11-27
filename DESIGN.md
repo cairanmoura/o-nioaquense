@@ -1,19 +1,24 @@
 ---
 name: O Nioaquense
-description: Design system do portal de noticias hiperlocal de Nioaque (MS). Fonte de verdade em design-system/project/ (README.md, tokens.json).
+description: Design system do portal de noticias hiperlocal de Nioaque (MS). Fonte de verdade em design-system/project/ (README.md, api/tokens.md, tokens.json).
 colors:
   papel: "#f7f5f0"
   branco: "#ffffff"
   pedra: "#e5e0d5"
   pedra-escura: "#bdb6a3"
+  foto-reserva: "#d9d5c8"
   tinta: "#1b1f1c"
   tinta-suave: "#4a4f4a"
   tinta-muda: "#5c615c"
   verde-mata: "#0d4722"
   verde-institucional: "#166a34"
+  verde-texto-forte: "#e8f0ea"
+  verde-texto-suave: "#cfe0d3"
   vermelho: "#d92323"
   vermelho-texto: "#b01e1e"
+  vermelho-claro: "#fca5a5"
   mercado-fundo: "#0f291e"
+  mercado-rotulo: "#d9d5c8"
   ocre: "#d97706"
 typography:
   display:
@@ -28,181 +33,127 @@ rounded:
   pill: "999px"
 ---
 
-> **Atualizado em 04/11/2026:** o sistema de design oficial (Claude Design) foi importado para `design-system/project/` e aplicado ao site. As secoes abaixo sao historicas: em caso de divergencia, vale `design-system/project/README.md` e o `AGENTS.md`.
-
 # Design System: O Nioaquense
 
-## Overview
+> **Fonte de verdade:** `design-system/project/` (importado do Claude Design em 04/11/2026).
+> Leia `design-system/project/README.md` antes de qualquer trabalho visual e, por item,
+> `api/tokens.md`, `components/<Nome>/README.md` e `assets/<Grupo>/README.md`. Este arquivo
+> resume o sistema e registra **como ele foi aplicado no código**. Em caso de divergência,
+> vale o design system e o `AGENTS.md`. Valor que não está lá é palpite: não invente.
 
-**Creative North Star: "O Ponto da Cidade"**
+## Visão geral
 
-O portal se comporta como a praça central de Nioaque: o lugar onde o morador encontra, em segundos, a notícia do dia e os serviços úteis (farmácia de plantão, clima, ônibus, alerta da cidade). O tom é editorial, calmo e confiável — solidez de leitura tipo Nexo Jornal (fundo off-white #FAF9F6, títulos serifados em Newsreader, caixa "Direto ao Ponto") — com pontuação vibrante de serviço no espírito BHAZ (pilulas de editoria coloridas com ícones temáticos, cards arredondados, avatares de colunistas em destaque). Tudo cabe em telas de 360px a 430px; o desktop só acrescenta, nunca reescreve. O vermelho é reservado a urgência e ações primárias; nunca é decoração.
+Visual de jornal: fundo de papel quente, serifa pesada nas manchetes e verde e vermelho tirados
+da logo. Sem sombras: a separação vem de borda `pedra` e de filetes. Mobile-first real (360 a
+430 px); o desktop só acrescenta.
 
-**Key Characteristics:**
+## Cores
 
-- Fundo editorial #FAF9F6 em toda a página; cards e modais em #FFFFFF puro.
-- Títulos editoriais em Newsreader (serif); interface, rótulos e dados em Plus Jakarta Sans (sans).
-- Escala de texto fluida mobile-first (clamp) para títulos; tamanhos fixos para corpo e rótulos.
-- Raio generoso: cards 1rem (16px), pilulas e botões 999px.
-- Profundidade por camadas tonais e bordas de 1px; sombras sutis apenas em estado (hover/focus).
-- Zero CLS em anúncios: altura reservada antes do criativo carregar.
-- Símbolo da marca: releitura da bandeira de Nioaque (faixas 18% / 64% / 18%, cruz vermelha esquerda, wordmark "O NIOAQUENSE" vermelho caixa alta).
-- Ícones temáticos de pauta (CategoriaPill / IconePauta): cada categoria de notícia tem um ícone SVG próprio da identidade Nioaque, exibido dentro das pilulas de categoria.
+Os tokens vivem no `@theme` de `src/styles/global.css`. Alguns nomes do código são anteriores ao
+design system; a tabela mostra a correspondência.
 
-## Brand Assets
+| Token do sistema | Valor | Classe/variável no código | Uso |
+| --- | --- | --- | --- |
+| `papel` | `#f7f5f0` | `--color-editorial` | Fundo da página |
+| `branco` | `#ffffff` | `--color-branco`, `--color-nioaque-white` | Cards, sempre com borda `pedra` |
+| `pedra` | `#e5e0d5` | `--color-line`, `--color-pedra` | Bordas e divisores |
+| `pedra-escura` | `#bdb6a3` | `--color-line-strong`, `--color-pedra-escura` | Contorno de cápsulas e da faixa branca do filete |
+| `tinta` | `#1b1f1c` | `--color-ink` | Texto principal |
+| `tinta-suave` | `#4a4f4a` | `--color-ink-soft` | Linha-fina e resumos |
+| `tinta-muda` | `#5c615c` | `--color-ink-muted` | Metadados (fonte, "há 4h") |
+| `foto-reserva` | `#d9d5c8` | `--color-foto-reserva` | Reserva de imagem sem foto |
+| `verde-mata` | `#0d4722` | `--color-verde-mata` | Verde da logo: header, Boca no Trombone, anel de foco |
+| `verde-institucional` | `#166a34` | `--color-nioaque-green` | Pílula ativa, Plantão, Loterias, dezenas, filetes |
+| `vermelho` | `#d92323` | `--color-nioaque-red` | Ação, bolinhas de chapéu, fio dos filetes |
+| `vermelho-texto` | `#b01e1e` | `--color-nioaque-red-dark` | Texto vermelho pequeno sobre papel/branco |
+| `vermelho-claro` | `#fca5a5` | `--color-nioaque-red-light` | Bolinha do título Plantão sobre verde |
+| `mercado-fundo` | `#0f291e` | `--color-mercado` | Faixa Cotação Agro |
+| `ocre` | `#d97706` | `--color-ocre` | Rótulo MERCADO, filete e ícones da faixa agro |
 
-### Logo
+Regras:
 
-O lockup oficial está em SVG externo: `/icons/01-logo-horizontal-bandeira.svg` (viewBox 470×100). Contém:
-- Faixa superior verde #008026, faixa central branca #FFFFFF, faixa inferior vermelha #E60000
-- Cruz latina vermelha na parte esquerda da faixa central
-- Wordmark "O NIOAQUENSE" em vermelho caixa alta, com "PORTAL" acima em verde
-- Componente `LogoNioaquense.astro` renderiza `<img src="/icons/01-logo-horizontal-bandeira.svg">`, mantendo props `variant` (full/mark/wordmark), `class`, `title`
+- Verde e vermelho sempre acompanhados de palavra ou posição: a cor nunca é a única marca de um estado.
+- Contraste mínimo de 4,5:1 para texto e 3:1 para marcas gráficas.
+- Não use `vermelho` como texto pequeno sobre claro: use `vermelho-texto`.
 
-### Favicon
+## Tipografia
 
-`/icons/03-icone-bandeira-on.svg` — ícone "ON" com as faixas da bandeira sobre fundo editorial #FAF9F6, texto "ON" inclinado em vermelho. Usado em `public/favicon.svg` e na meta `theme-color` (#008026).
+- **Bitter** (serif) em manchetes e títulos: 800 em manchetes e títulos de card, 700 em títulos de seção.
+- **Chivo** (sans) em interface, resumos, dados e tags (400 a 700).
+- As fontes são auto-hospedadas via `@fontsource/bitter` (400, 400 itálico, 500, 700, 800) e
+  `@fontsource/chivo` (400, 400 itálico, 500, 600, 700), importadas no topo de `global.css`.
+- Estilos nomeados (`manchete-web` 46/50, `manchete-mobile` 27/30, `titulo-card` 23/26,
+  `titulo-secao` 30/34, `meta` 12/16, `chapeu` 11/14, `dezena` 12/12 etc.): valores completos em
+  `design-system/project/api/tokens.md`.
+- Números tabulares em horários, dezenas e valores.
+- **Corpo da matéria (como está no código):** `.prose-editorial` em Bitter (`font-editorial`), peso
+  500, 18 a 19 px, entrelinha 1,8 (`src/pages/noticia/[slug].astro`). O design system sugere Chivo
+  18/1,65; a troca para Bitter foi uma decisão posterior ("fonte única nas matérias").
 
-## Colors
+## Espaço e forma
 
-Paleta extraída da bandeira de Nioaque, com verdes para confiança e ações, vermelho apenas para urgência, e fundo off-white para leitura longa.
+- Espaçamentos `space-1` (4 px) a `space-7` (48 px); conteúdo com no máximo 1200 px.
+- Margem lateral de 16 px no mobile e 24 px no desktop.
+- Cantos de 4 px em cards, botões e pílulas (`--radius-card`); 2 px em miniaturas e dezenas.
+- Sem sombras.
+- Alvo tocável mínimo de 44 px.
+- Barra de leitura de 4 px fixa no topo extremo.
 
-### Primary
+## Marca
 
-- **Verde Nioaque** (#008026): âncora de marca e confiança. Usado em pilulas de editoria ativas, botões primários de serviço (Ligar), anéis de foco, linhas do topo da marca e a faixa superior do logo.
+- Logo oficial sempre como imagem, via `<LogoNioaquense tone="...">`, com arquivos em `public/brand/`:
+  - `logo-branca` sobre verde-mata (header);
+  - `logo-verde` ou `logo-preta` sobre papel/branco;
+  - `logo-vermelha` só em destaque.
+- Nunca redesenhe nem redigite a logo com uma fonte.
+- Cavaleiro isolado em `public/brand/cavaleiro-*.svg`: marca d'água a 9% no Radar Oficial e ícones PWA/favicon.
+- PNGs em vários tamanhos em `O Nioaquense - ID Visual Oficial/PNG/`.
+- Emoji só no clima do header. No resto, ícones de traço (1,6 a 2 px, pontas arredondadas).
 
-### Secondary
+## Elementos gráficos
 
-- **Vermelho Nioaque** (#e60000): acento de urgência e sinalização breve. Usado em alertas "Última hora", botões de chamada ("Mande sua notícia", WhatsApp), botões de exclusão/ação destrutiva, pontos dos resumos "Direto ao Ponto", a faixa inferior do logo e a cruz da marca. Nunca é usado como decoração de fundo ou texto de corpo.
+- **A1 · Degraus:** filete sob as pílulas de editoria.
+- **B2 · Colunata:** Radar Oficial (tags em cápsula, cavaleiro a 9%).
+- **C1 · Megafone:** card Boca no Trombone em verde-mata, botão vermelho.
+- **D1 · Filete cheio:** faixa Cotação Agro (`mercado-fundo` com filete de 4 px em ocre).
+- Filete duplo verde e vermelho antes do rodapé.
 
-### Neutral
+## Componentes (implementação)
 
-- **Editorial** (#faf9f6): fundo de todas as páginas; leitura longa em off-white quente.
-- **Ink** (#1e293b): texto principal e corpo de matéria; nunca preto puro.
-- **Ink Soft** (#475569): texto secundário (créditos, subtítulos suaves).
-- **Ink Muted** (#64748b): rótulos pequenos, metadados, placeholders.
-- **Branco Puro** (#ffffff): cards, resumos, botões secundários em estado de repouso.
-- **Line** (#e4e2dc) / **Line Strong** (#d3d0c8): bordas e divisores sutis entre superfícies brancas.
+- **`ArticleCard.astro`:** variantes `lead`, `standard`, `compact` e `column`. A caixa "Direto ao
+  Ponto" (`showSummary`) tem borda esquerda de 4 px em `verde-institucional`.
+- **Seções especiais:** `RadarOficialBlock`, `MarketTicker`/`AgroBand` (Cotação Agro), `LotteryResults` (Loterias) e o bloco Plantão.
+- **Anúncios (zero CLS):** todo slot reserva altura antes do criativo. Valores em `src/lib/ads.ts`:
+  - locais: `header_billboard` 160 px, `home_middle` 220 px, `article_inline` 280 px, `sidebar` 260 px, `daily_deal` 340 px;
+  - AdSense: `leaderboard` 120 px, `rectangle` 280 px, `horizontal` 140 px, `mobileBanner` 100 px.
+- **Foco:** anel sólido de 2 px em `verde-mata` com deslocamento de 2 px (`:focus-visible`).
 
-Derivados úteis já definidos no código: verde escuro #006020 (hover verde), verde claro #00a233, verde-50 #eaf6ee e verde-100 #c9e9d4 (superfícies de estado verde); vermelho escuro #b30000 (hover vermelho), vermelho claro #ff2a2a, vermelho-50 #fdeaea (superfícies de estado vermelho).
+## Tema escuro (implementado)
 
-**The One Red Rule.** Vermelho Nioaque ocupa no máximo 10% de qualquer tela. Sua raridade é o que faz o alerta funcionar; pintar mais que isso desqualifica o sinal de urgência.
+- Ativado com `data-theme="dark"` na raiz (botão no header e script no `<head>` do `MainLayout`).
+- Os tokens são redefinidos em `:root[data-theme='dark']` no fim de `global.css`:
+  - papel `#0e1411`;
+  - superfície `#17201a`;
+  - pedra `#2a362f`;
+  - tinta `#eceae3`.
+- Não mudam: o header verde-mata, as barras Plantão e Loterias, a pílula ativa, o botão vermelho, o
+  card Boca no Trombone e a faixa Cotação Agro.
 
-**The Flat-By-Default Rule.** Superfícies são planas em repouso. Sombra aparece apenas como resposta a estado (hover, focus, elevado) — nunca como decoração estática.
+## Conteúdo
 
-## Typography
+- Português do Brasil, tom jornalístico direto.
+- Manchetes em frase corrente (maiúscula só na primeira palavra e em nomes próprios).
+- Horários relativos ("há 34 min").
+- Nomes fixos de seção: Plantão, Loterias, Cotação Agro de Nioaque, Boca no Trombone ("Sua denúncia muda a cidade"), Radar Oficial.
+- O box "Direto ao Ponto" é só da matéria aberta (ver divergência abaixo).
+- Não usar "O que acontece em Nioaque" nem a data do dia no topo da Home.
+- **Zero dados fictícios** (`CLAUDE.md`): sem dado real, mostrar estado vazio honesto.
 
-**Display Font:** Newsreader (com Iowan Old Style, Palatino, Georgia, Times New Roman como fallback).
+## Divergências conhecidas entre sistema e código
 
-**Body Font:** Plus Jakarta Sans (com ui-sans-serif, system-ui, Segoe UI, Roboto, Helvetica, Arial como fallback).
-
-**Character:** O par serif-para-títulos / sans-para-interface cria a tensão editorial do portal: autoridade nas manchetes, neutralidade rápida na navegação e nos dados de serviço.
-
-### Hierarchy
-
-- **Display** (400–800, clamp(2.25rem, 1.4rem + 3.6vw, 4.5rem), line-height 1.02, letter-spacing -0.03em): manchetes da capa e títulos de destaque editorial apenas.
-- **Headline** (400–700, clamp(1.75rem, 1.2rem + 2.4vw, 3rem), line-height 1.08, letter-spacing -0.02em): títulos de matéria e seções.
-- **Title** (600, clamp(1.25rem, 1.05rem + 0.9vw, 1.75rem), line-height 1.18, letter-spacing -0.015em): títulos de cards e encabeçados de componentes.
-- **Body** (400–700, 0.9375rem–1.125rem, leading-relaxed, medida máxima 65–75ch): corpo de matéria, serviços e texto de apoio.
-- **Label** (700, 0.6875rem, letter-spacing 0.16em, maiúsculo): pilulas de editoria, sobremesas e metadados miúdos.
-
-H2 e H3 dentro do corpo de matéria usam Newsreader, peso 600, espaçamento -0.01em, topo de 2rem.
-
-## Layout
-
-Modelo espacial em coluna única centralizada, mobile-first.
-
-- **Container:** `container-editorial` — largura total, `max-width: 80rem`, `padding-inline: 1rem` (1.5rem a partir de 640px, 2rem a partir de 1024px), centralizado com `margin-inline: auto`.
-- **Breakpoints (observados em uso):** `sm` 640px (padding do container), `md` 768px (grade 2 colunas de serviços), `lg` 1024px (padding alargado, menu desktop). Padrão Tailwind v4 sem arquivo de configuração; tokens via `@theme` em `src/styles/global.css`.
-- **Grade:** bloco de serviços em `grid md:grid-cols-2`; menu mobile em `grid-cols-2 gap-2`; rodapé em grid responsivo `minmax(0,1fr) repeat(3, minmax(0,auto))`.
-- **Ritmo espacial:** base de 4px (0.25rem); grupos apertados (gap 0.25rem–1rem), separação generosa entre seções (espaço acima do título maior que abaixo); pilulas nunca estouram o container (`max-width: 100%`, `text-overflow: ellipsis`) — crítico em 360px.
-- **Mobile-first real:** toda a superfície pública e o painel `/admin` são pensados para 360px–430px primeiro; melhorias de desktop aplicam-se apenas acima dos breakpoints.
-
-## Elevation & Depth
-
-Sistema plano por contrato; profundidade vem de camadas tonais, não de sombras pesadas: cards brancos sobre o fundo #FAF9F6, bordas de 1px em #e4e2dc / #d3d0c8, superfícies de estado em verde-50 / vermelho-50.
-
-### Shadow Vocabulary
-
-- **Card** (`0 1px 2px rgb(30 41 59 / 0.04), 0 8px 24px -12px rgb(30 41 59 / 0.12)`): elevação sutil e constante de cards e blocos de serviço.
-- **Lift** (`0 2px 4px rgb(30 41 59 / 0.05), 0 18px 40px -18px rgb(30 41 59 / 0.22)`): elevação mais forte para estados de foco/interação.
-
-Ambas possuem deslocamento e desfoque suave; nenhum halo de cor com deslocamento zero (não é um mundo neobrutalista).
-
-## Shapes
-
-- **Cards e blocos de serviço:** `rounded-xl` / `rounded-2xl`, raio efetivo alinhado a `--radius-card: 1rem` (16px).
-- **Pilulas, botões e avatares:** `--radius-pill: 999px` (forma completa).
-- **Borda:** 1px sólida em `#e4e2dc` (`--color-line`) ou `#d3d0c8` (`--color-line-strong`); exceção intencional única e escopada: a caixa "Direto ao Ponto" carrega `border-left: 4px solid #008026` (referência fixa do Nexo, apenas neste componente).
-- **Capas geométricas (sem foto):** retângulo 1200×675 com `rx="20"` na caixa branca da editoria; marcas d'água circulares em verde e vermelho com opacidade baixa.
-
-## Components
-
-### Buttons
-
-- **Shape:** pilula completa (`rounded-full`, 999px).
-- **Primary:** vermelho `#e60000`, texto `#ffffff`, `px-3 py-2.5`, `text-xs`, `font-semibold`, hover escurece para `#b30000`. Usado em CTAs de serviço ("Mande sua notícia").
-- **Secondary / ghost:** verde `#008026` texto branco (Ligar) ou verde sobre transparente com anel; WhatsApp usa `#075E54` (marca do canal, não do portal).
-- **Estados:** foco visível com anel 2px verde (#008026) e deslocamento 2px; textos de botões truncam em mobile para ícone só.
-
-### Chips (Scope Pills)
-
-- **Style:** `.pill-scope` — `inline-flex`, `gap: 0.375rem`, `border-radius: 999px`, `padding: 0.25rem 0.7rem`, `font-size: 0.6875rem`, `font-weight: 700`, `letter-spacing: 0.12em`, texto maiúsculo, `line-height: 1.4`.
-- **Variantes por editoria (SCOPE_BADGE_CLASS):**
-  - Nioaque: fundo verde, texto branco.
-  - Mato Grosso do Sul: fundo verde-50, texto verde escuro, anel verde-100.
-  - Brasil: fundo ink, texto branco.
-  - Coluna: fundo vermelho, texto branco.
-  - Radar Oficial: fundo vermelho-50, texto vermelho escuro, anel vermelho-100.
-
-### Category Pills com Ícones Temáticos
-
-- **Componente:** `CategoryPill.astro` renderiza `<IconePauta categoria={category}>` à esquerda do rótulo, dentro da pilula.
-- **Componente:** `IconePauta.astro` mapeia cada categoria para um ícone SVG temático da identidade Nioaque (veja tabela de ícones acima).
-- **Paleta:** cores da marca apenas (verde, vermelho, preto editorial, tints -50/-100). A cor `amber` foi removida — não pertence à identidade Nioaque.
-- **Tamanho do ícone:** `w-3 h-3` (12px) para não estourar o layout em 360px.
-
-### Cards / Containers
-
-- **Corner Style:** `rounded-xl` (12px) mínimo; `rounded-2xl` em blocos de serviço; alinhados a `--radius-card: 1rem`.
-- **Background:** `#FFFFFF`; fundo da página `#FAF9F6`.
-- **Shadow Strategy:** veja Elevação (sombra `card` por padrão, `lift` em foco).
-- **Border:** 1px `#e4e2dc` quando necessário.
-- **Internal Padding:** `p-5` (20px) em cards de matéria; `px-5 py-3` em cabeçalhos de serviço.
-- **ArticleCard** tem quatro variantes: `lead` (manchete grande + capa + caixa "Direto ao Ponto"), `standard` (card vertical com imagem 16:9), `compact` (linha com miniatura esquerda), `column` (opinião, sem imagem, borda esquerda vermelha). Links de título ficam verdes no hover (`group-hover:text-nioaque-green`); imagens de capa escalam suavemente no hover (`scale-[1.02]` / `1.03`, duração 500ms).
-
-### Inputs / Fields
-
-- **Style:** busca em `rounded-full`, borda 1px `#e4e2dc`, fundo `#FAF9F6`, `px-4 py-2`, `text-sm`.
-- **Focus:** `focus-within:border-nioaque-green` e `focus-within:bg-nioaque-white`; nunca anel azul do navegador.
-- **Error / Disabled:** não definidos como sistema; erros usam texto vermelho quando aparecem.
-
-### Navigation
-
-- **Header (público):** cabeçalho em `#FFFFFF` com `container-editorial`; logo `w-28` (mobile) até `w-48` (desktop); linha de navegação por editoria abaixo do h1 da capa (pills de escopo com estado ativo); menu de editorias em pilulas `rounded-full px-4 py-2 text-sm font-semibold`, ativo em verde texto branco, inativo em `ink-soft` com hover verde-50; menu mobile em grade 2 colunas `rounded-xl px-4 py-3` com `ring-1 ring-line`; link de acessibilidade "Pular para o conteúdo" (sr-only até o foco, posição absoluta topo-esquerda, fundo verde).
-- **Editoria [scope]:** linha horizontal de pills de editoria abaixo do cabeçalho da página, com estado ativo colorido por escopo e link direto para `/radar-oficial` quando aplicável.
-- **Admin:** barra lateral fixa (desktop) + barra inferior fixa (mobile) com alcance do polegar; ativo em verde `bg-nioaque-green text-white`.
-
-### Signature Component — "Direto ao Ponto"
-
-Caixa de resumo de matéria (referência Nexo Jornal): `border-left: 4px solid #008026`, fundo `#FFFFFF`, `border-radius: 0 0.75rem 0.75rem 0`, `p-5`; título `h3` "Direto ao Ponto" em verde escuro `text-sm font-semibold`; bullets com ponto vermelho (`rounded-full`, `#e60000`), texto de corpo `text-base leading-relaxed`.
-
-## Do's and Don'ts
-
-### Do:
-
-- **Do** reserve a altura mínima de cada slot de anúncio antes do criativo carregar (zero CLS): header_billboard 160px, home_middle 220px, article_inline 280px, sidebar 260px, daily_deal 340px; AdSense leaderboard 120px, rectangle 280px, horizontal 140px, mobileBanner 100px. Sem cliente configurado, o slot não é renderizado vazio.
-- **Do** mantenha a medida do corpo entre 65 e 75 caracteres, com `leading-relaxed`.
-- **Do** use `#FAF9F6` como fundo de página e `#FFFFFF` em cards; jamais misture outros fundos de superfície.
-- **Do** restrinja o vermelho a urgência e chamada primária (regra dos 10%).
-- **Do** use Newsreader apenas para títulos editoriais; Plus Jakarta Sans para tudo o que é interface, rótulo ou dado.
-- **Do** use ícones temáticos de pauta dentro das pilulas de categoria (`IconePauta`), nunca genéricos.
-
-### Don't:
-
-- **Don't** use texto em degradê ou vidro/desfoque como decoração.
-- **Don't** use sombras de deslocamento duro (`4px 4px 0`) — não é um mundo neobrutalista.
-- **Don't** renderize slots de anúncio vazios; oculte o slot inteiro quando não houver cliente.
-- **Don't** coloque sobremesa (kicker/eyebrow) acima de títulos; o título carrega seu próprio peso.
-- **Don't** use preto puro (`#000000`) em texto; o tom de corpo é `#1E293B`.
-- **Don't** use cores fora da identidade Nioaque (ex.: `amber`) em pilulas, botoes ou estados da interface.
+- **"Direto ao Ponto" na Home:** a manchete mostra o box no desktop
+  (`src/pages/index.astro`, `showSummary summaryClass="hidden lg:block"`), contra a regra
+  "nunca na Home". Aguarda decisão de qual dos dois prevalece.
+- **Corpo da matéria:** em Bitter 500/1,8 no código, contra Chivo 18/1,65 no sistema.
+- **`--radius-pill`:** no código vale 4 px (tags retangulares); o sistema prevê cápsula de 999 px
+  só no Radar Oficial.

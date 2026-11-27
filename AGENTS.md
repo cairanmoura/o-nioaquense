@@ -15,7 +15,7 @@ Resumo (detalhes no README do sistema):
 - **Elementos gráficos**: A1 "Degraus" (filete sob as pílulas de editoria), B2 "Colunata" (Radar Oficial), C1 "Megafone" (Boca no Trombone), D1 "Filete cheio" (Cotação Agro), filete duplo verde e vermelho antes do rodapé. Barra de leitura de 4 px fixa no topo extremo.
 - **Conteúdo**: português do Brasil, tom jornalístico direto, manchetes em frase corrente (maiúscula só na primeira palavra e em nomes próprios), horários relativos ("há 34 min"). Nomes fixos de seção: Plantão, Loterias, Cotação Agro de Nioaque, Boca no Trombone ("Sua denúncia muda a cidade"), Radar Oficial. O box "Direto ao Ponto" existe **só na matéria aberta, nunca na Home**. Não usar "O que acontece em Nioaque" nem a data do dia no topo da Home. Emoji só no clima do header; ícones de traço no resto.
 - **Contraste**: texto 4,5:1 mínimo (3:1 em marcas gráficas). Verde e vermelho sempre acompanhados de palavra ou posição. Foco: anel sólido de 2 px em `verde-mata` sobre claro.
-- **Tema escuro**: previsto no sistema (`data-theme="dark"`, tokens no README) mas ainda **não implementado** no site.
+- **Tema escuro**: implementado. Ativado com `data-theme="dark"` na raiz (botão no header e script no `<head>` do `MainLayout`); os tokens escuros ficam em `:root[data-theme='dark']` no fim de `src/styles/global.css` e seguem a seção "Tema escuro" do README do sistema.
 
 ## Stack Tecnológica Obrigatória
 - **Framework**: Astro 5 (`output: 'server'`) com `@astrojs/cloudflare`.

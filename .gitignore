@@ -59,3 +59,11 @@ Thumbs.db
 
 # artefatos locais do taste-skill (screenshots e relatorios de auditoria)
 .taste-skill/
+
+# estado local da CLI do Supabase (versao, projeto vinculado, pooler)
+supabase/.temp/
+
+# rascunhos e saidas locais (scripts de uma vez, backfills, logs de build)
+.tmp/
+build-log.txt
+dev.log

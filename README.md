@@ -12,10 +12,10 @@ Portal de notícias hiperlocal de **Nioaque (MS)**, com cobertura do Sul de Mato
 | # | Entrega | Onde está |
 |---|---------|-----------|
 | 1 | Projeto Astro SSR + `@astrojs/cloudflare` + Tailwind + React + clientes Supabase | `astro.config.mjs`, `package.json`, `src/lib/supabase/*` |
-| 2 | Cores oficiais da bandeira + fontes Google (Newsreader / Plus Jakarta Sans) | `src/styles/global.css` (bloco `@theme`) |
-| 3 | Componente `<LogoNioaquense />` em SVG responsivo | `src/components/LogoNioaquense.astro` |
+| 2 | Tokens de cor e fontes (hoje: design system papel/verde-mata, Bitter + Chivo; ver [Identidade visual](#identidade-visual)) | `src/styles/global.css` (bloco `@theme`) |
+| 3 | Componente `<LogoNioaquense />` (hoje: logo oficial como imagem de `public/brand/`) | `src/components/LogoNioaquense.astro` |
 | 4 | Banco PostgreSQL com RLS completo | `supabase/migrations/001_initial_schema.sql` |
-| 5 | Dados mock/seed | `src/lib/mock-data.ts`, `supabase/seed.sql` |
+| 5 | ~~Dados mock/seed~~ removidos: regra de zero dados fictícios (`CLAUDE.md`) | `src/lib/mock-data.ts` (só listas vazias), `supabase/seed_complete.sql` (só schema) |
 
 ---
 
@@ -165,17 +165,13 @@ do resumo e o link) e o botão **"Copiar para grupos de WhatsApp"** (Clipboard A
 para navegadores sem permissão). O link usa o slug **gravado pelo servidor**, então sempre abre
 a matéria certa.
 
-### Modo demonstração
+### Modo demonstração (desativado na prática)
 
-Sem as chaves do Supabase, `/admin/login` oferece dois perfis de exemplo (Editor-Chefe e
-Colunista). Os dados ficam **apenas em memória** (`src/lib/demo-store.ts`) e o modo é
-**desativado automaticamente** assim que o Supabase é configurado — a rota de login devolve
-403 nesse caso.
-
-```bash
-npm run dev
-# abra http://localhost:4321/admin/login
-```
+O código do modo demonstração ainda existe (`src/lib/demo-store.ts`, `src/lib/mock-data.ts`,
+`src/pages/api/demo/`), mas os perfis e dados de exemplo foram removidos pela regra de zero
+dados fictícios. Sem Supabase, o painel não tem com quem entrar e o portal mostra estados
+vazios. Com Supabase configurado (produção), o modo nunca é usado. Para desenvolver o painel,
+conecte um projeto Supabase (ver [Conectando o Supabase](#conectando-o-supabase)).
 
 ### Storage das imagens
 
@@ -256,15 +252,15 @@ publicado direto), marca a pista como `converted_to_article` e deixa o rascunho 
 | **Cotações** | `market_quotes` — dólar, euro, bitcoin e Ibovespa |
 | **Mais lidas** | ordenação por `articles.views_count` |
 
-### Conteúdo de referência (semente de desenvolvimento)
+### Conteúdo
 
-O `src/lib/mock-data.ts` foi populado com **títulos e resumos reais** publicados nos portais
-locais de Nioaque e de Campo Grande/MS, para que o portal seja avaliado com conteúdo
-realista durante o desenvolvimento. São sementes — ao conectar o Supabase, o banco passa a
-ser a fonte e o mock fica apenas como fallback.
+Todo o conteúdo vem do banco, alimentado pela captação automática (fila do Cloudflare, ver
+`src/worker.ts` e `src/lib/pipeline.ts`) e pela redação. Não há semente de conteúdo: a regra
+de zero dados fictícios (`CLAUDE.md`) proíbe mocks, seeds inventados e exemplos falsos, mesmo
+em desenvolvimento. Sem dado real, a página mostra um estado vazio honesto.
 
 ```bash
-node scripts/parse-rss.mjs <arquivo.xml>   # extrai itens de um feed RSS
+node scripts/parse-rss.mjs <arquivo.xml>   # inspeciona os itens de um feed RSS
 ```
 
 ### SEO e PWA
@@ -318,9 +314,12 @@ em runtime (não exigem rebuild) e quais são fixadas no build está na seção
 
 ```bash
 npm install
-cp .env.example .env      # opcional: sem isso o site roda 100% com os dados mock
+cp .env.example .env      # preencha com as chaves do Supabase; sem elas o site sobe vazio
 npm run dev               # http://localhost:4321
 ```
+
+As chaves das IAs e das APIs externas (`GEMINI_API_KEY`, `CGU_API_KEY`, `YOUTUBE_API_KEY` etc.)
+ficam em `.dev.vars` no ambiente local e em `wrangler secret put` em produção.
 
 Comandos úteis:
 
@@ -328,8 +327,7 @@ Comandos úteis:
 npm run check             # astro check (TypeScript + templates)
 npm run build             # check + build do Worker
 npm run preview           # build + wrangler dev (simula o Cloudflare)
-node scripts/generate-placeholders.mjs   # regera as imagens de exemplo
-node scripts/generate-seed.mjs           # regera supabase/seed.sql a partir do mock
+npm run deploy            # build + wrangler deploy
 ```
 
 ---
@@ -350,8 +348,13 @@ node scripts/generate-seed.mjs           # regera supabase/seed.sql a partir do 
    ```bash
    supabase link --project-ref <seu-ref>
    supabase db push            # aplica supabase/migrations/*.sql
-   supabase db reset --seed-only   # opcional: popula com os dados de exemplo
    ```
+
+   Alternativa: colar `supabase/seed_complete.sql` (schema completo, sem dados) no SQL Editor.
+
+   > Atenção: há duas migrações com o mesmo número (`002_admin_storage.sql` e
+   > `002_news_sources.sql`). A CLI do Supabase usa o prefixo como versão; antes de rodar
+   > `db push` num projeto novo, confira como elas foram aplicadas no projeto de produção.
 
 4. Promova o primeiro admin (as demais contas nascem como `columnist`):
 
@@ -361,113 +364,102 @@ node scripts/generate-seed.mjs           # regera supabase/seed.sql a partir do 
     where id = (select id from auth.users where email = 'voce@email.com');
    ```
 
-> **Sem chaves do Supabase o portal continua funcionando**: `src/lib/content.ts` cai
-> automaticamente para os dados mock de `src/lib/mock-data.ts`.
+> **Sem chaves do Supabase o portal sobe, mas vazio**: `src/lib/content.ts` cai para
+> `src/lib/mock-data.ts`, que só tem listas vazias (zero dados fictícios).
+>
+> **Cadastro aberto:** `supabase/config.toml` tem `enable_signup = true`, e o trigger de novo
+> usuário cria um perfil `columnist` ativo. Confira no painel do Supabase
+> (Authentication → Sign In / Providers) se o cadastro público está desligado em produção;
+> se estiver ligado, qualquer pessoa com a chave anônima pode criar uma conta de colunista.
 
 ---
 
 ## Estrutura
 
+Visão resumida (só as peças principais; a lista completa está no próprio `src/`):
+
 ```
 src/
+├─ worker.ts                   # entrada do Worker: fetch (Astro) + scheduled (cron) + queue (consumidores)
+├─ middleware.ts               # sessao + protecao do /admin e das APIs + cache de borda
 ├─ components/
-│  ├─ LogoNioaquense.astro     # marca SVG (faixas + cruz latina + wordmark)
-│  ├─ ArticleCard.astro        # variantes: lead | standard | compact | column
-│  ├─ ArticlePills.astro       # pílulas (editoria + categoria)
-│  ├─ CategoryPill.astro       # pílula colorida de categoria (estilo BHAZ)
-│  ├─ ScopePill.astro          # pílula de editoria
-│  ├─ ServiceBlock.astro       # farmácia, ônibus e atalhos do dia
-│  ├─ NioaqueServiceBar.astro  # barra fixa: farmácia, clima, ônibus, alerta
-│  ├─ GoogleAdSlot.astro       # slot AdSense com altura reservada
-│  ├─ LocalAdBanner.astro      # banner local (zero CLS)
-│  ├─ LocalDailyDeal.astro     # "Destaque do Comércio de Nioaque"
-│  ├─ ColumnistShowcase.astro  # faixa de colunistas (avatars com anel)
-│  ├─ RadarOficialBlock.astro  # Prefeitura, Câmara, Concursos, Diário Oficial
+│  ├─ LogoNioaquense.astro     # logo oficial como imagem de public/brand/ (prop tone)
 │  ├─ Header.astro / Footer.astro
-│  └─ islands/EnviarPista.tsx  # ilha React (formulário do leitor)
-├─ layouts/MainLayout.astro
+│  ├─ ArticleCard.astro        # variantes: lead | standard | compact | column
+│  ├─ AgroBand.astro           # Cotacao Agro de Nioaque (faixa D1)
+│  ├─ LotteryResults.astro     # Loterias
+│  ├─ RadarOficialBlock.astro  # Radar Oficial (colunata B2)
+│  ├─ GoogleAdSlot.astro / LocalAdBanner.astro / AdStrip.astro  # anuncios com altura reservada
+│  ├─ transparencia/           # PrefeituraView, CamaraView, graficos e exportacao PNG/PDF
+│  └─ admin/ · islands/ · leitores/   # ilhas React do painel e dos formularios
+├─ layouts/MainLayout.astro    # inclui o script do tema escuro no <head>
 ├─ lib/
-│  ├─ mock-data.ts             # dados de exemplo (fonte do seed.sql)
-│  ├─ content.ts               # camada de leitura: Supabase → fallback mock
-│  ├─ types.ts                 # tipos do domínio
-│  ├─ format.ts                # datas em pt-BR
-│  ├─ slug.ts                  # slugify + unicidade
-│  ├─ weather.ts               # Open-Meteo + cache na borda
-│  ├─ ads.ts                   # rotas de clique, WhatsApp e alturas reservadas
-│  ├─ auth.ts                  # sessão + RBAC (admin | columnist)
-│  ├─ admin.ts                 # dados e mutacoes do painel (RBAC no servidor)
-│  ├─ api.ts                   # helpers JSON das rotas de API
-│  ├─ demo-store.ts            # armazenamento em memoria (modo demonstracao)
+│  ├─ content.ts               # camada de leitura do portal (Supabase)
+│  ├─ pipeline.ts              # captacao: varredura -> fonte -> materia (fila)
+│  ├─ ai-router.ts / ai.ts     # roteador multi-provedor de IA com fallback
+│  ├─ extractor.ts / rss.ts / scraper.ts / clean-content.ts
+│  ├─ transparencia*.ts / prefeitura.ts / folha*.ts / receitas.ts / externas.ts
+│  ├─ camara-*.ts              # sessoes, dados abertos e producao dos vereadores
+│  ├─ lotteries.ts / quotes.ts / weather.ts / clima*.ts
+│  ├─ auth.ts / admin.ts       # sessao + RBAC (admin | columnist) e mutacoes do painel
+│  ├─ mock-data.ts / demo-store.ts   # restos do modo demonstracao (listas vazias)
 │  └─ supabase/{server,client}.ts
+├─ data/autoridades.json       # autoridades de Nioaque (poderes, fotos, slugs)
 ├─ pages/
-│  ├─ index.astro              # home
-│  ├─ busca.astro              # busca do portal
-│  ├─ noticia/[slug].astro     # pagina de leitura
-│  ├─ colunistas/{index,[slug]}.astro
-│  ├─ editoria/[scope].astro   # rota dinamica de editorias
-│  ├─ radar-oficial.astro      # editoria especial
-│  ├─ mande-sua-noticia.astro  # Boca no Trombone
-│  ├─ sitemap.xml.ts           # sitemap geral
-│  ├─ sitemap-news.xml.ts      # sitemap do Google Noticias
-│  ├─ robots.txt.ts
-│  ├─ admin/                   # painel (Etapas 4 e 5)
-│  │  ├─ login.astro
-│  │  ├─ index.astro           # dashboard (2 papeis)
-│  │  ├─ artigos/{novo,[id]}.astro
-│  │  ├─ colunistas.astro      # gestao + chave de publicacao
-│  │  ├─ revisao.astro         # fila de aprovacao
-│  │  ├─ leitores.astro        # boca no trombone
-│  │  ├─ utilidade-publica.astro # farmacia, alerta e onibus
-│  │  ├─ anuncios.astro        # publicidade local + relatorio
-│  │  └─ perfil.astro
-│  └─ api/
-│     ├─ auth/{login,logout}.ts
-│     ├─ leitores.ts            # envio de pistas do morador
-│     ├─ admin/…               # articles, profiles, me, upload, ads, bus…
-│     ├─ ads/click/[id].ts     # contagem de clique + redirect
-│     └─ demo/asset/[id].ts    # imagens do modo demonstracao
-├─ middleware.ts               # sessao + protecao do /admin + cache de borda
-└─ styles/global.css           # tokens Tailwind v4 + fontes
+│  ├─ index.astro · materias.astro · busca.astro · noticia/[slug].astro
+│  ├─ editoria/[scope].astro · radar-oficial.astro · mande-sua-noticia.astro
+│  ├─ transparencia.astro · autoridades.astro · autoridades/[slug].astro · camara/sessoes/
+│  ├─ clima.astro · utilidade.astro · colunistas/ · colunas/ · coluna/[id].astro
+│  ├─ anuncie.astro · expediente.astro · politica-editorial.astro · privacidade.astro · termos.astro
+│  ├─ sitemap.xml.ts · sitemap-news.xml.ts · robots.txt.ts · img.ts (capas na borda)
+│  ├─ admin/                   # painel: curadoria, fontes, materias, revisao, comentarios,
+│  │                           # leitores, anuncios, utilidade publica, transparencia, colunas
+│  └─ api/                     # admin/, ai/, auth/, cron/, ads/, comentarios, leitores, debug/, demo/
+└─ styles/global.css           # tokens Tailwind v4 (@theme), fontes e tema escuro
 
 supabase/
-├─ migrations/
-│  ├─ 001_initial_schema.sql   # tabelas + RLS
-│  ├─ 002_admin_storage.sql    # buckets do Storage + views do painel
-│  └─ 003_commercial_utilities.sql # ofertas, horarios de onibus e relatorio
-├─ seed.sql
+├─ migrations/001…023_*.sql    # schema, RLS, triggers e storage (ha dois arquivos 002_*)
+├─ seed_complete.sql           # schema completo em arquivo unico (sem dados)
 └─ config.toml
+
+design-system/project/         # sistema de design oficial (Claude Design): fonte de verdade
+docs/                          # documentos internos (vereadores, backlog dos perfis)
 ```
 
 ---
 
 ## Identidade visual
 
-Definida em `src/styles/global.css` (bloco `@theme` do Tailwind v4):
+A fonte de verdade é o sistema de design em `design-system/project/` (leia o `README.md` de lá
+antes de qualquer trabalho visual). O `DESIGN.md` resume o sistema e registra como ele foi
+aplicado no código. Resumo:
 
-| Token | Valor | Uso |
-|-------|-------|-----|
-| `nioaque-green` | `#008026` | primária, faixa superior da bandeira |
-| `nioaque-red` | `#E60000` | acento/urgência, faixa inferior e wordmark |
-| `nioaque-white` | `#FFFFFF` | cards e faixa central |
-| `editorial` | `#FAF9F6` | fundo do portal |
-| `ink` | `#1E293B` | texto principal |
+| Token | Valor | No código | Uso |
+|-------|-------|-----------|-----|
+| `papel` | `#F7F5F0` | `editorial` | fundo do portal |
+| `branco` | `#FFFFFF` | `branco` / `nioaque-white` | cards, com borda `pedra` `#E5E0D5` |
+| `tinta` | `#1B1F1C` | `ink` | texto principal |
+| `verde-mata` | `#0D4722` | `verde-mata` | verde da logo: header, Boca no Trombone |
+| `verde-institucional` | `#166A34` | `nioaque-green` | pílula ativa, Plantão, Loterias, dezenas |
+| `vermelho` | `#D92323` | `nioaque-red` | ação, bolinhas, filetes |
+| `vermelho-texto` | `#B01E1E` | `nioaque-red-dark` | texto vermelho pequeno sobre claro |
+| `mercado-fundo` / `ocre` | `#0F291E` / `#D97706` | `mercado` / `ocre` | faixa Cotação Agro |
 
-Tipografia: **Newsreader** (títulos editoriais) + **Plus Jakarta Sans** (interface, menus, tags).
+Tipografia: **Bitter** 800/700 (manchetes e títulos) + **Chivo** 400–700 (interface, resumos,
+dados), auto-hospedadas via `@fontsource`. Sem sombras; cantos de 4 px. Tema escuro com
+`data-theme="dark"` (botão no header).
 
 ### Logo
 
-`<LogoNioaquense />` reproduz a bandeira de Nioaque em lockup horizontal ~4:1:
+A logo oficial é sempre uma imagem de `public/brand/`, nunca redesenhada nem redigitada:
 
-- faixa superior **verde** (~18% da altura)
-- faixa central **branca** (~64%) com a **cruz latina vermelha** à esquerda
-- faixa inferior **vermelha** (~18%)
-- wordmark **“O NIOAQUENSE”** em vermelho, caixa alta e espaçada
-
-Variantes: `full` (padrão), `mark` (só o símbolo) e `wordmark` (só o texto).
+- `logo-branca` sobre verde-mata (header), `logo-verde` ou `logo-preta` sobre papel/branco,
+  `logo-vermelha` só em destaque;
+- cavaleiro isolado em `public/brand/cavaleiro-*.svg` (marca d'água do Radar Oficial, ícones);
+- PNGs em vários tamanhos em `O Nioaquense - ID Visual Oficial/PNG/`.
 
 ```astro
-<LogoNioaquense class="w-40" />
-<LogoNioaquense variant="mark" class="h-8 w-auto" />
+<LogoNioaquense tone="branca" />
 ```
 
 ---
@@ -523,13 +515,53 @@ Variáveis: configure-as no Cloudflare (`wrangler secret put PUBLIC_SUPABASE_URL
 
 ---
 
+## Depois da Etapa 5 (outubro e novembro de 2026)
+
+Entregas principais registradas no histórico do git:
+
+- **Captação automática de notícias:**
+  - Cloudflare Queues (varredura → fonte → matéria), cron a cada 10 min, Nioaque a cada ~30 min;
+  - extrator Readability/Jina e roteador multi-provedor de IA (Google, NVIDIA, Groq, Mistral,
+    Cohere, OpenRouter, Workers AI);
+  - classificação por local e editoria, detecção de duplicadas e capa automática por prioridade;
+  - fila de mensagens mortas (DLQ) que registra a falha em cada fonte.
+- **Sistema de design do Claude Design** aplicado (04/11/2026) e **tema escuro** com botão no header.
+- **Transparência** (`/transparencia`):
+  - Prefeitura e Câmara em abas;
+  - primeiro escalão com salários e histórico mensal da folha;
+  - diárias, receitas (SICONFI), Governo de MS, Governo Federal e IBGE;
+  - exportação PNG/PDF;
+  - atualização semanal por fila, com agenda em `/admin/transparencia`.
+- **Câmara:**
+  - sessões (YouTube + portal) em `/camara/sessoes`;
+  - dados abertos da Instar;
+  - produção por vereador;
+  - perfis das autoridades em `/autoridades/[slug]`.
+- **Outros módulos:**
+  - `/clima` (previsão de 48 h e 10 dias, histórico);
+  - loterias automáticas;
+  - Cotação Agro de Nioaque;
+  - comentários com moderação;
+  - colunas do X;
+  - `/materias` com busca e paginação.
+- **SEO e monetização:**
+  - capas redimensionadas na borda (`/img`);
+  - fontes auto-hospedadas e JSON-LD da organização;
+  - Google AdSense com `ads.txt` e aviso de cookies (LGPD).
+
 ## Próximas etapas
 
 - [ ] Migrar as imagens do Storage do Supabase para o **Cloudflare R2** + CDN
 - [ ] Painel de relatórios do anunciante (impressões + cliques por período)
 - [ ] Notificação de matéria urgente (WhatsApp/Telegram da redação)
 - [ ] Cache por editoria no Cloudflare KV e invalidação ao publicar
-- [ ] SEO: News Sitemaps validados no Search Console e AMP
-- [ ] Modo escuro e ajuste fino da tipografia fluida
-- [ ] Páginas de editoria (`/nioaque`, `/ms`, `/brasil`, `/colunas`) com paginação
+- [ ] SEO: News Sitemaps validados no Search Console; incluir `/autoridades/[slug]` no `sitemap.xml`
+- [x] Modo escuro (`data-theme="dark"`)
+- [ ] Ajuste fino da tipografia fluida
+- [x] Paginação da lista de matérias (`/materias`); as editorias usam `/editoria/[scope]`
 - [ ] Histórico de versões do texto no painel (quem alterou o quê)
+- [ ] Perfis das autoridades: fases em `docs/BACKLOG_PERFIL_AUTORIDADES.md` (TSE 2024, custo de
+      gabinete, assiduidade e votações, emendas)
+- [ ] Encontrar a fonte oficial das leis municipais
+- [ ] Remover os endpoints de diagnóstico públicos (`/api/debug/env` e `/api/debug/session`) e
+      o restante da lista em `docs/LIMPEZA_PENDENTE.md`
