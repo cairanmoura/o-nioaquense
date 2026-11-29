@@ -18,7 +18,11 @@ sozinhos quando a matéria veio de um relato (rascunho criado a partir da pista)
 painel há a caixa "Matéria do Boca no Trombone" e no PC a opção `--boca`. O rascunho não copia nome
 nem telefone de quem denunciou; confira se o próprio relato cita dados pessoais antes de publicar.
 
-Dados públicos: ver `docs/diretrizes-transparencia-redes.md`.
+## Transparência
+
+Carrosséis com gráficos, tabelas e fotos em `/admin/redes-transparencia` (ou
+`npm run redes:transparencia -- camara --ano 2026`). Os dados vêm da página pública
+`/transparencia`. Regras: `docs/diretrizes-transparencia-redes.md`.
 
 ## No painel
 

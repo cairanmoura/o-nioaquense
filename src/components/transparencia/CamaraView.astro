@@ -148,7 +148,34 @@ const exportData = resumo
         equipeQtd: resumo.diariasEquipe.quantidade,
         vereadoresTotal,
       },
+      porMes: resumo.porMes,
+      ultimoMes,
+      folha: folhaCam
+        ? {
+            ref: refFolha,
+            atualizadoEm: folhaCam.atualizadoEm,
+            quadro: tipos.map((t) => {
+              const grupo = servidores.filter((x) => (x.tipo || 'Outros') === t);
+              return { tipo: t, qtd: grupo.length, bruto: grupo.reduce((s, x) => s + x.bruto, 0), liquido: grupo.reduce((s, x) => s + x.liquido, 0) };
+            }),
+          }
+        : null,
+      fornecedores: fornecedores.slice(0, 12).map((f) => ({ nome: bonito(f.nome), valor: f.pago, qtd: f.empenhos, oque: f.oque })),
+      licitacao: lic ?? null,
+      instar: instar
+        ? {
+            atualizadoEm: instar.atualizadoEm,
+            contratos: [...instar.contratos]
+              .sort((a, b) => (b.assinatura ?? '').localeCompare(a.assinatura ?? ''))
+              .map((x) => ({ nome: x.nome ? bonito(x.nome) : null, numero: x.numero, tipo: x.tipo, situacao: x.situacao, valor: x.valor, assinatura: x.assinatura, fim: x.fim })),
+            licitacoes: instar.licitacoes.map((x) => ({ titulo: x.titulo, modalidade: x.modalidade, situacao: x.situacao, postagem: x.postagem, realizacao: x.realizacao, valorHomologado: x.valorHomologado })),
+          }
+        : null,
       vereadores: porVereador.map((v) => ({
+        subsidio: (() => {
+          const x = servidorDe(v.info);
+          return x ? { base: x.base, bruto: x.bruto, descontos: x.descontos, liquido: x.liquido } : null;
+        })(),
         slug: v.slug,
         nome: v.info.nome,
         cargo: v.info.cargo,

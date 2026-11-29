@@ -78,14 +78,25 @@ Opinião vai em coluna assinada, nunca na arte de dados.
 | Formato | Quando usar | Estrutura |
 | --- | --- | --- |
 | Imagem única | um número principal | pergunta, valor, período, fonte |
-| Carrossel (até 7 lâminas) | ranking, comparação, explicação | capa com a pergunta; 1 ideia por lâmina; "o que significa"; fonte e link |
+| Carrossel (até 20 lâminas) | ranking, comparação, explicação, um quadro por autoridade | capa com a pergunta; 1 ideia por lâmina; "o que significa"; fonte e link |
 | Story | aviso de atualização ou enquete sobre o tema | um número e o adesivo de link |
 | Reels (30 s) | alcançar público novo com um único dado | pergunta e valor já no primeiro quadro; fonte visível o tempo todo |
 
 Os botões **"Salvar como imagem"** da página de Transparência já geram PNG de 1080 x 1440 com
 fonte e data: resumo, receitas, secretarias, áreas, fornecedores, primeiro escalão e
-autoridade (Prefeitura); resumo, vereadores e vereador individual (Câmara). Carrossel e Reels
-de transparência ainda não têm modelo próprio.
+autoridade (Prefeitura); resumo, vereadores e vereador individual (Câmara).
+
+Os **carrosséis para Instagram** (1080 x 1350) saem em `/admin/redes-transparencia` ou, no PC,
+com `npm run redes:transparencia`:
+
+| Órgão | Pautas |
+| --- | --- |
+| Câmara | diárias de cada vereador (um quadro por pessoa); salários; quanto gastou; contratos, fornecedores e licitações |
+| Prefeitura | quanto gastou; diárias (e salários, quando a folha tiver valores) do prefeito, vice e secretários; fornecedores e licitações; receitas |
+
+A primeira lâmina de cada pauta serve como post de imagem única. As lâminas por autoridade só
+existem a partir de 2025 (mandato atual). Folha com valor zerado ou negativo não entra na arte.
+Reels de transparência ainda não tem modelo.
 
 Visual: verde-mata no cabeçalho, logo oficial, números tabulares, cor sempre acompanhada de
 palavra. Gráfico começa no zero. Não destaque em vermelho uma pessoa ou gasto como se fosse

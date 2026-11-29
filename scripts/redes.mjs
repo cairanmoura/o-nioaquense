@@ -11,15 +11,15 @@
  * Precisa de: .env com o Supabase, Microsoft Edge ou Chrome, e ffmpeg (video).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { createClient } from '@supabase/supabase-js';
 import { build } from 'esbuild';
+import { RAIZ, abrirNavegador, dataUrl, marca } from './lib/navegador-oculto.mjs';
 
-const RAIZ = fileURLToPath(new URL('..', import.meta.url));
 const { values: op, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -75,7 +75,6 @@ const materia = materiaDoArtigo(artigo);
 const boca = op.boca || materia.boca;
 
 /* ---- foto e marcas embutidas na pagina de desenho ---- */
-const dataUrl = (buf, tipo) => `data:${tipo};base64,${Buffer.from(buf).toString('base64')}`;
 if (materia.foto) {
   const endereco = new URL(materia.foto, 'https://onioaquense.com');
   const r = await fetch(endereco, { signal: AbortSignal.timeout(30_000) }).catch(() => null);
@@ -88,15 +87,8 @@ const marcas = Object.fromEntries(
     ['logoVerde', 'logo-verde'],
     ['cavaleiroBranco', 'cavaleiro-branco'],
     ['cavaleiroVerde', 'cavaleiro-verde'],
-  ].map(([nome, arq]) => [nome, dataUrl(readFileSync(join(RAIZ, 'public/brand', `${arq}.svg`)), 'image/svg+xml')]),
+  ].map(([nome, arq]) => [nome, marca(arq)]),
 );
-const fontes = [
-  ['Bitter', 700], ['Bitter', 800], ['Chivo', 400], ['Chivo', 500], ['Chivo', 600], ['Chivo', 700], ['Chivo', 800],
-].map(([familia, peso]) => {
-  const nome = familia.toLowerCase();
-  const arq = join(RAIZ, `node_modules/@fontsource/${nome}/files/${nome}-latin-${peso}-normal.woff2`);
-  return `@font-face{font-family:${familia};font-weight:${peso};src:url(${dataUrl(readFileSync(arq), 'font/woff2')})}`;
-});
 
 const codigo = await empacotar({
   stdin: {
@@ -130,66 +122,11 @@ const codigo = await empacotar({
   platform: 'browser',
 });
 
-/* ---- navegador sem janela, controlado pelo protocolo do DevTools ---- */
-const navegador = [
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/usr/bin/google-chrome',
-].find((p) => existsSync(p));
-if (!navegador) falhar('Não encontrei o Microsoft Edge nem o Chrome.');
-
-const processo = spawn(navegador, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${join(temp, 'perfil')}`, '--no-first-run', 'about:blank'], {
-  stdio: ['ignore', 'ignore', 'pipe'],
-});
-
-const endereco = await new Promise((ok, erro) => {
-  let log = '';
-  const prazo = setTimeout(() => erro(new Error('O navegador não respondeu.')), 30_000);
-  processo.stderr.on('data', (d) => {
-    log += d;
-    const m = /DevTools listening on (ws:\/\/\S+)/.exec(log);
-    if (m) {
-      clearTimeout(prazo);
-      ok(m[1]);
-    }
-  });
-  processo.on('exit', () => erro(new Error('O navegador fechou antes da hora.')));
-});
-
-const ws = new WebSocket(endereco);
-await new Promise((ok, erro) => {
-  ws.onopen = ok;
-  ws.onerror = () => erro(new Error('Não consegui conectar ao navegador.'));
-});
-let seq = 0;
-const pendentes = new Map();
-ws.onmessage = (ev) => {
-  const msg = JSON.parse(ev.data);
-  const p = pendentes.get(msg.id);
-  if (!p) return;
-  pendentes.delete(msg.id);
-  if (msg.error) p.erro(new Error(msg.error.message));
-  else p.ok(msg.result);
-};
-const enviar = (method, params = {}, sessionId) =>
-  new Promise((ok, erro) => {
-    pendentes.set(++seq, { ok, erro });
-    ws.send(JSON.stringify({ id: seq, method, params, sessionId }));
-  });
+/* ---- navegador sem janela ---- */
+const navegador = await abrirNavegador(codigo);
+const { avaliar } = navegador;
 
 try {
-  const { targetId } = await enviar('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await enviar('Target.attachToTarget', { targetId, flatten: true });
-  const avaliar = async (expressao) => {
-    const r = await enviar('Runtime.evaluate', { expression: expressao, awaitPromise: true, returnByValue: true }, sessionId);
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  };
-
-  await avaliar(`document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style>${fontes.join('')}</style>`)})`);
-  await avaliar(codigo);
   const info = await avaliar(`window.redes.preparar(${JSON.stringify(materia)}, ${JSON.stringify(marcas)}, ${boca})`);
 
   const saida = resolve(op.saida ?? join(RAIZ, 'redes-saida', slug.slice(0, 60)));
@@ -242,15 +179,6 @@ try {
   console.error(`\n${e.message}`);
   process.exitCode = 1;
 } finally {
-  await enviar('Browser.close').catch(() => {});
-  ws.close();
-  processo.kill();
-  setTimeout(() => {
-    try {
-      rmSync(temp, { recursive: true, force: true });
-    } catch {
-      /* o navegador ainda segura arquivos: a pasta temporaria fica para o sistema limpar */
-    }
-    process.exit();
-  }, 600);
+  await navegador.fechar();
+  rmSync(temp, { recursive: true, force: true });
 }

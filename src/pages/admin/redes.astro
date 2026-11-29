@@ -37,6 +37,10 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
 
 <AdminLayout title="Redes sociais" subtitle="Post, carrossel, story e Reels a partir de uma matéria">
   <div class="mx-auto max-w-5xl">
+    <a href="/admin/redes-transparencia" class="mb-4 flex min-h-11 items-center justify-between gap-3 rounded-[4px] border border-pedra bg-branco px-4 py-2 text-sm font-semibold text-ink hover:border-nioaque-green">
+      Artes de transparência: gastos, diárias, salários e contratos
+      <span class="text-nioaque-green-dark" aria-hidden="true">→</span>
+    </a>
     {
       itens.length === 0 ? (
         <p class="rounded-[4px] border border-dashed border-pedra bg-branco p-8 text-center text-sm text-ink-soft">

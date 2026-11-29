@@ -141,6 +141,9 @@ const exportData = resumo
       fornecedores: resumo.credores.slice(0, 12).map((c) => ({ nome: c.nome, valor: c.pago, qtd: c.empenhos })),
       receitas,
       refFolha: refFolhaTxt,
+      empresas: (resumo.fornecedores ?? []).filter((x) => x.cnpj.length === 14).slice(0, 12).map((x) => ({ nome: x.nome, valor: x.pago, qtd: x.empenhos, oque: x.oque })),
+      semLic: (resumo.semLicCredores ?? []).filter((x) => x.cnpj.length === 14).slice(0, 12).map((x) => ({ nome: x.nome, valor: x.pago, qtd: x.empenhos, oque: x.oque })),
+      licSemDetalhe: resumo.licSemDetalhe ?? 0,
     }
   : null;
 const NOMES_MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
