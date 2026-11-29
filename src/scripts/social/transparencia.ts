@@ -83,7 +83,8 @@ export type Orgao = 'prefeitura' | 'camara';
 
 /** Le o JSON embutido na pagina publica /transparencia. */
 export async function carregarDados(orgao: Orgao, ano: number, base = ''): Promise<DadosCamara | DadosPrefeitura | null> {
-  const r = await fetch(`${base}/transparencia?entidade=${orgao}&ano=${ano}`, { cache: 'no-store' });
+  /* parametro unico: arte de rede social nao pode sair de uma copia antiga guardada na borda */
+  const r = await fetch(`${base}/transparencia?entidade=${orgao}&ano=${ano}&t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) throw new Error(`A página de Transparência respondeu ${r.status}.`);
   const id = orgao === 'camara' ? 'export-data' : 'pref-export-data';
   const m = new RegExp(`<script type="application/json" id="${id}"[^>]*>([\\s\\S]*?)</script>`).exec(await r.text());
