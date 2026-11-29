@@ -28,7 +28,6 @@ const COR = {
 const SERIF = 'Bitter, Georgia, serif';
 const SANS = 'Chivo, system-ui, sans-serif';
 const SITE = 'onioaquense.com';
-export const WHATSAPP = '(67) 99820-4667';
 export const DURACAO_REELS = 30;
 
 export interface Materia {
@@ -444,7 +443,7 @@ function carrossel(ctx: Ctx, m: Materia, im: Imagens, slide: number) {
   ctx.fillRect(160, 945, 760, 2);
   texto(ctx, 'Boca no Trombone', W / 2, 1010, COR.branco, 800, 40, 'center', SERIF);
   texto(ctx, 'Sua denúncia muda a cidade', W / 2, 1064, COR.sobreVerde, 500, 30, 'center');
-  texto(ctx, `WhatsApp ${WHATSAPP}`, W / 2, 1118, COR.branco, 700, 34, 'center');
+  texto(ctx, `Envie em ${SITE}/mande-sua-noticia`, W / 2, 1118, COR.branco, 700, 34, 'center');
   logo(ctx, im.logoBranca, W / 2, 1220, 62);
   pontos(ctx, slide, total, H - 50, COR.vermelho, 'rgba(255,255,255,0.35)');
 }
