@@ -20,6 +20,7 @@ import {
   ValidationError,
   type AdminSession,
 } from './auth';
+import { formatDate } from './format';
 import { uniqueSlug } from './slug';
 import type {
   AdOfferType,
@@ -1121,6 +1122,9 @@ export async function deleteBusSchedule(
 /* Boca no Trombone -> rascunho de materia                                    */
 /* -------------------------------------------------------------------------- */
 
+/** O texto do leitor entra no corpo em HTML: precisa chegar como texto puro. */
+const escaparHtml = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /**
  * Transforma uma pista do leitor em um rascunho de materia.
  * A pista e marcada como `converted_to_article` e o rascunho fica no
@@ -1146,14 +1150,15 @@ export async function convertSubmissionToDraft(
   const article: Article = {
     id: crypto.randomUUID(),
     title,
-    subtitle: `Relato de ${submission.sender_name}`,
+    /* nome e telefone de quem denunciou ficam so na pista, nunca na materia */
+    subtitle: 'Relato enviado ao Boca no Trombone',
     slug: uniqueSlug(`pista-${submission.neighborhood ?? 'nioaque'}`, data.articles.map((a) => a.slug)),
     summary_bullets: [],
     content:
-      `<p>${submission.message}</p>` +
-      `<p><em>Enviado por ${submission.sender_name} (${submission.sender_whatsapp}) em ${submission.created_at.slice(0, 10)}.</em></p>`,
+      `<p>${escaparHtml(submission.message)}</p>` +
+      `<p><em>Recebido pela redação em ${formatDate(submission.created_at)}.</em></p>`,
     cover_image_url: submission.media_urls[0] ?? null,
-    cover_image_caption: 'Imagem enviada pelo leitor',
+    cover_image_caption: submission.media_urls[0] ? 'Imagem enviada pelo leitor' : null,
     scope: 'nioaque',
     local_tags: [],
     category_label: 'Cidade',

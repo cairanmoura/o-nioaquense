@@ -514,7 +514,7 @@ function faixaCorrendo(ctx: Ctx, y: number, altura: number, cor: string, itens: 
 }
 
 /** Foto, titulo, faixas e resumo do Reels: completos desde o primeiro quadro. */
-function corpoDoReels(ctx: Ctx, m: Materia, im: Imagens, t: number, topo: number) {
+function corpoDoReels(ctx: Ctx, m: Materia, im: Imagens, t: number, topo: number, faixaCheiaEm: number = DURACAO_REELS) {
   const tema = TEMAS.classico;
   const titulo = ajustarBloco(ctx, m.titulo, { peso: 800, familia: SERIF, de: 66, ate: 46, largura: 900, maxLinhas: 5, entrelinha: 1.12 });
   const resumo = ajustarBloco(ctx, m.resumo, { peso: 400, familia: SANS, de: 34, ate: 29, largura: 900, maxLinhas: titulo.linhas.length > 3 ? 3 : 4, entrelinha: 1.42 });
@@ -553,8 +553,8 @@ function corpoDoReels(ctx: Ctx, m: Materia, im: Imagens, t: number, topo: number
   ctx.stroke();
 
   y = escrever(ctx, titulo, 60, y + 36, tema.titulo);
-  /* a faixa inteira avanca e recua */
-  faixas(ctx, 60, y + 16, 580 + 320 * onda(t, 5), 12);
+  /* a faixa so avanca: parte curta e fecha a largura quando a materia termina */
+  faixas(ctx, 60, y + 16, 80 + 880 * Math.min(1, Math.max(0, t / faixaCheiaEm)), 12);
   if (m.resumo) escrever(ctx, resumo, 60, y + 72, tema.texto);
 }
 
@@ -710,7 +710,8 @@ function bocaReels(ctx: Ctx, m: Materia, im: Imagens, t: number) {
   ctx.fillStyle = COR.mata;
   ctx.fillRect(0, 0, W, 130);
   topoBoca(ctx, 130, 200, t);
-  corpoDoReels(ctx, m, im, t, 330);
+  /* aqui a materia termina quando a chamada entra */
+  corpoDoReels(ctx, m, im, t, 330, CHAMADA_EM);
   faixaCorrendo(ctx, 1610, 96, COR.vermelho, ['Envie sua denúncia', ENVIO, 'Boca no Trombone'], t * 90);
   logo(ctx, im.logoVerde, 60, 1800, 58, 'esquerda');
 

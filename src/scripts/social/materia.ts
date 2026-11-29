@@ -38,16 +38,18 @@ export function creditoDaFonte(a: Pick<Article, 'source_name' | 'source_url'>): 
 }
 
 /*
- * Pista convertida em rascunho traz nome e telefone de quem denunciou (linha-fina
+ * Rascunhos antigos de pistas trazem nome e telefone de quem denunciou (linha-fina
  * "Relato de ..." e paragrafo "Enviado por ..."). Nada disso pode ir para a arte.
  */
+/** Linha-fina automatica do rascunho: identifica a secao, mas nao serve de resumo. */
+const LINHA_DE_PISTA = /^relato (de |enviado ao boca no trombone)/i;
 const semTelefone = (t: string) => t.replace(/(?:\+?55\s?)?\(?\b\d{2}\)?\s?9?\d{4}[-\s]?\d{4}\b/g, '').replace(/ {2,}/g, ' ').trim();
 
 export function ehDoBoca(a: Pick<Article, 'cover_image_caption' | 'tags' | 'subtitle'>): boolean {
   return (
     /enviad[ao] pel[oa] (leitor|morador)/i.test(a.cover_image_caption ?? '') ||
     (a.tags ?? []).some((t) => /boca no trombone/i.test(t)) ||
-    /^relato de /i.test(a.subtitle ?? '')
+    LINHA_DE_PISTA.test(a.subtitle ?? '')
   );
 }
 
@@ -57,7 +59,7 @@ export function materiaDoArtigo(a: Article): Materia {
   const linhaFina = textoPuro(a.subtitle);
   const boca = ehDoBoca(a);
   const limpar = (t: string) => (boca ? semTelefone(t) : t);
-  const resumo = (/^relato de /i.test(linhaFina) ? '' : linhaFina) || bullets[0] || corpo[0] || '';
+  const resumo = (LINHA_DE_PISTA.test(linhaFina) ? '' : linhaFina) || bullets[0] || corpo[0] || '';
   const foto = isPhotoCover(a.cover_image_url) ? a.cover_image_url : null;
   const fonte = creditoDaFonte(a);
   const escopo = a.scope === 'coluna' || a.scope === 'radar_oficial' ? '' : SCOPE_LABEL[a.scope];
