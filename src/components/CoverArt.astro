@@ -2,22 +2,20 @@
 /**
  * CoverArt.astro
  * -----------------------------------------------------------------------------
- * Capa desenhada para materias sem foto.
- *
- * Variedade determinística: o desenho geometrico e o icone editoriais variam
- * conforme o hash do `slug`, de modo que nao se repete sempre a mesma arte.
- * Usa as 29 artes geometricas / ícones editoriais de Nioaque disponíveis em
- * public/icons/ (pauta-*) e as faixas da bandeira municipal.
+ * Capa desenhada para materias sem foto, na identidade visual atual: verde
+ * institucional, titulo em Bitter, rotulos em Chivo, filete vermelho e a logo
+ * oficial sobre faixa verde-mata. O simbolo a direita corresponde a pauta
+ * (ver `lib/cover-icons.ts`).
  */
-
+import { coverIcon, editoriaSlug } from '../lib/cover-icons';
 
 interface Props {
   /** Editoria que aparece em destaque (ex.: "Saúde"). */
   label: string;
   /** Escopo editorial (ex.: "Nioaque"). */
   scope: string;
-  /** Slug da materia (usado para gerar variedade determinística). */
-  slug: string;
+  /** Titulo da materia: define o simbolo quando a editoria e' generica. */
+  title?: string;
   /** Nome acessivel; quando vazio, a capa e' decorativa. */
   alt?: string;
   /** `cover` preenche o quadro; `contain` mostra a arte inteira (miniaturas). */
@@ -25,68 +23,33 @@ interface Props {
   class?: string;
 }
 
-const { label, scope, slug, alt, fit = 'cover', class: className = '' } = Astro.props;
-
-/* ---- Hash determinístico baseado no slug ---- */
-function hashString(value: string): number {
-  let result = 0;
-  for (let i = 0; i < value.length; i += 1) {
-    result = (result * 31 + value.charCodeAt(i)) >>> 0;
-  }
-  return result;
-}
-
-const h = hashString(slug);
-
-/* Ícones editoriais disponíveis (pauta-*), mapeados por palavra-chave da categoria. */
-const ICON_BY_KEYWORD: Record<string, string> = {
-  saude: '/icons/24-pauta-saude-pulso.svg',
-  saude_ambulancia: '/icons/23-pauta-saude-ambulancia.svg',
-  educacao: '/icons/13-pauta-educacao-livro.svg',
-  cultura: '/icons/12-pauta-cultura-violao.svg',
-  esporte: '/icons/18-pauta-esporte-trofeu.svg',
-  agro: '/icons/14-pauta-campo-trator.svg',
-  seguranca: '/icons/26-pauta-justica-seguranca.svg',
-  justica: '/icons/26-pauta-justica-seguranca.svg',
-  politica: '/icons/25-pauta-poder-politica.svg',
-  poder: '/icons/25-pauta-poder-politica.svg',
-  financas: '/icons/27-pauta-financas-grafico.svg',
-  obras: '/icons/28-pauta-obras-infraestrutura.svg',
-  infraestrutura: '/icons/28-pauta-obras-infraestrutura.svg',
-  alerta: '/icons/29-pauta-alerta-utilidade.svg',
-  utilidade: '/icons/29-pauta-alerta-utilidade.svg',
-};
-
-/* Seleciona um ícone temático com base na categoria/escopo e no hash. */
-function pickIcon(categoryLabel: string | null, scope: string): string | null {
-  const key = (categoryLabel ?? scope).toLowerCase().replace(/[^a-z]/g, '_');
-  const direct = ICON_BY_KEYWORD[key];
-  if (direct) return direct;
-
-  /* Fallback: ciclo determinístico pelos ícones disponíveis baseado no hash. */
-  const icons = Object.values(ICON_BY_KEYWORD);
-  return icons[h % icons.length] ?? null;
-}
-
-const BG_COLORS = ['#166A34', '#166A34', '#1B1F1C'];
-const bg = BG_COLORS[h % BG_COLORS.length];
-const bandColor = bg === '#1B1F1C' ? '#166A34' : '#1B1F1C';
+const { label, scope, title, alt, fit = 'cover', class: className = '' } = Astro.props;
 
 const rotulo = label.trim();
-const EDITORIAS = new Set([
-  'saúde', 'saude', 'educação', 'educacao', 'política', 'politica', 'obras',
-  'obras públicas', 'obras publicas', 'infraestrutura', 'cidade', 'esporte',
-  'cultura', 'economia', 'segurança', 'seguranca', 'prefeitura', 'câmara',
-  'camara', 'câmara municipal', 'camara municipal', 'concursos', 'diário oficial',
-  'diario oficial', 'meio ambiente', 'agricultura', 'agricultura familiar',
-  'emprego', 'empregos', 'assistência social', 'assistencia social', 'trânsito',
-  'transito', 'radar oficial', 'coluna', 'opinião', 'opiniao',
-]);
-const ehEditoria = EDITORIAS.has(rotulo.toLowerCase());
-const titulo = (ehEditoria ? rotulo : scope.trim()).slice(0, 24);
-const kicker = (ehEditoria ? scope : 'O NIOAQUENSE').trim().toUpperCase().slice(0, 22);
-const tituloSize = titulo.length > 16 ? 58 : titulo.length > 11 ? 68 : 76;
-const iconPath = pickIcon(label, scope);
+const ehEditoria = editoriaSlug(rotulo) !== null;
+const titulo = ehEditoria ? rotulo : scope.trim();
+const kicker = ehEditoria && rotulo !== scope.trim() ? scope.trim().toUpperCase() : '';
+const icone = coverIcon(label, title ?? alt ?? '');
+
+/* Rotulos longos ("Trânsito e Transporte") quebram em duas linhas. */
+function quebrar(texto: string): string[] {
+  const palavras = texto.split(/\s+/);
+  if (texto.length <= 12 || palavras.length < 2) return [texto];
+  let melhor = [texto];
+  let menor = Infinity;
+  for (let i = 1; i < palavras.length; i += 1) {
+    const par = [palavras.slice(0, i).join(' '), palavras.slice(i).join(' ')];
+    const largura = Math.max(par[0]!.length, par[1]!.length);
+    if (largura < menor) [melhor, menor] = [par, largura];
+  }
+  return melhor;
+}
+
+const linhas = quebrar(titulo);
+const maiorLinha = Math.max(...linhas.map((l) => l.length));
+const tamanho = maiorLinha > 13 ? 76 : maiorLinha > 10 ? 92 : 108;
+const entrelinha = Math.round(tamanho * 1.1);
+const baseUltima = 420;
 ---
 
 <svg
@@ -98,18 +61,29 @@ const iconPath = pickIcon(label, scope);
   aria-hidden={alt ? undefined : 'true'}
   preserveAspectRatio={fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'}
 >
-  <rect width="1200" height="675" fill={bg} />
-  <rect y="615" width="1200" height="60" fill={bandColor} />
-  <rect y="615" width="1200" height="8" fill="#D92323" />
+  <rect width="1200" height="675" fill="#166A34" />
 
-  {/* Cruz latina da bandeira, em branco */}
-  <g fill="#FFFFFF" opacity="0.18">
-    <rect x="900" y="120" width="70" height="400" />
-    <rect x="780" y="230" width="310" height="70" />
-  </g>
+  {/* Simbolo da pauta, em traco */}
+  <g
+    transform="translate(730 96) scale(17)"
+    fill="none"
+    stroke="#FFFFFF"
+    stroke-width="1.1"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    opacity="0.4"
+    set:html={icone}
+  />
 
-  <text x="72" y="84" fill="#FFFFFF" opacity="0.8" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="5">{kicker}</text>
-  <text x="72" y="330" fill="#FFFFFF" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size={tituloSize + 24} font-weight="800" letter-spacing="-2">{titulo}</text>
-  <rect x="72" y="372" width="96" height="8" fill="#FFFFFF" />
-  <text x="72" y="652" fill="#FFFFFF" font-family="'Plus Jakarta Sans', Arial, sans-serif" font-size="22" font-weight="700" letter-spacing="4">O NIOAQUENSE · NIOAQUE, MS</text>
+  {kicker && (
+    <text x="72" y="96" fill="#E8F0EA" style="font-family: Chivo, Arial, sans-serif" font-size="30" font-weight="700" letter-spacing="3">{kicker}</text>
+  )}
+  {linhas.map((linha, i) => (
+    <text x="72" y={baseUltima - (linhas.length - 1 - i) * entrelinha} fill="#FFFFFF" style="font-family: Bitter, Georgia, serif" font-size={tamanho} font-weight="800" letter-spacing="-1">{linha}</text>
+  ))}
+  <rect x="72" y="462" width="96" height="8" fill="#FFFFFF" />
+
+  <rect y="565" width="1200" height="110" fill="#0D4722" />
+  <rect y="559" width="1200" height="6" fill="#D92323" />
+  <image href="/brand/logo-branca.svg" x="72" y="588" width="260" height="64" preserveAspectRatio="xMinYMid meet" />
 </svg>
