@@ -54,6 +54,11 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
           </select>
           <p id="aviso" class="mt-2 hidden rounded-[4px] border border-nioaque-red bg-nioaque-red-50 p-3 text-sm font-medium text-nioaque-red-dark" role="alert" />
 
+          <label class="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold text-ink">
+            <input id="boca" type="checkbox" class="h-5 w-5 accent-[#166A34]" />
+            Matéria do Boca no Trombone (modelos de denúncia)
+          </label>
+
           <div class="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Formato">
             {[['post', 'Post'], ['carrossel', 'Carrossel'], ['story', 'Story'], ['reels', 'Reels 30 s']].map(([chave, nome], n) => (
               <button type="button" role="tab" data-aba={chave} aria-selected={n === 0 ? 'true' : 'false'} class="min-h-11 rounded-[4px] border border-pedra bg-branco px-4 text-sm font-semibold text-ink aria-selected:border-nioaque-green aria-selected:bg-nioaque-green aria-selected:text-white">
@@ -102,6 +107,7 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
       cavaleiroVerde: '/brand/cavaleiro-verde.svg',
     };
     const sel = document.getElementById('sel-materia') as HTMLSelectElement;
+    const caixaBoca = document.getElementById('boca') as HTMLInputElement;
     const grade = document.getElementById('grade')!;
     const aviso = document.getElementById('aviso')!;
     const caixaMusica = document.getElementById('musica-box')!;
@@ -165,14 +171,14 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
       cancelAnimationFrame(animacao);
       grade.replaceChildren();
       caixaMusica.classList.toggle('hidden', formato !== 'reels');
-      const modelos = MODELOS.filter((m) => m.formato === formato);
+      const modelos = MODELOS.filter((m) => m.formato === formato && Boolean(m.boca) === caixaBoca.checked);
 
       if (formato === 'reels') {
         const modelo = modelos[0]!;
         const { fig, ctx, canvas } = cartao(modelo, modelo.nome);
         const comeco = performance.now();
         const previa = () => {
-          if (!gravando) desenhar(ctx, 'reels', materia, imagens, { t: ((performance.now() - comeco) / 1000) % 30 });
+          if (!gravando) desenhar(ctx, modelo.id, materia, imagens, { t: ((performance.now() - comeco) / 1000) % 30 });
           animacao = requestAnimationFrame(previa);
         };
         previa();
@@ -184,8 +190,8 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
         const saida = document.createElement('div');
         saida.className = 'flex flex-col gap-2';
         capa.onclick = async () => {
-          desenhar(ctx, 'reels', materia, imagens, { t: 0 });
-          baixar(await paraBlob(canvas), nomeDe('reels-capa', 'jpg'));
+          desenhar(ctx, modelo.id, materia, imagens, { t: 0 });
+          baixar(await paraBlob(canvas), nomeDe(`${modelo.id}-capa`, 'jpg'));
         };
         gerar.onclick = async () => {
           gravando = true;
@@ -194,11 +200,12 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
           saida.replaceChildren();
           try {
             const video = await gravarReels(materia, imagens, {
+              modelo: modelo.id,
               musica: (document.getElementById('musica') as HTMLInputElement).files?.[0] ?? null,
               inicio: Number((document.getElementById('inicio') as HTMLInputElement).value) || 0,
               aoAndar: (f) => {
                 estado.textContent = `Gravando… ${Math.round(f * 30)} de 30 s`;
-                desenhar(ctx, 'reels', materia, imagens, { t: f * 30 });
+                desenhar(ctx, modelo.id, materia, imagens, { t: f * 30 });
               },
             });
             estado.textContent = `Vídeo pronto (${(video.size / 1_048_576).toFixed(1).replace('.', ',')} MB). Assista antes de publicar.`;
@@ -208,7 +215,7 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
             player.src = URL.createObjectURL(video);
             player.className = 'w-full rounded-[2px] border border-pedra';
             const salvar = botao('Baixar vídeo MP4');
-            salvar.onclick = () => baixar(video, nomeDe('reels', 'mp4'));
+            salvar.onclick = () => baixar(video, nomeDe(modelo.id, 'mp4'));
             saida.append(player, salvar);
           } catch (e) {
             estado.textContent = '';
@@ -228,7 +235,7 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
         const telas = Array.from({ length: total }, (_, n) => {
           const { fig, canvas } = cartao(modelo, `Lâmina ${n + 1} de ${total}`, n);
           const b = botao('Baixar', false);
-          b.onclick = async () => baixar(await paraBlob(canvas), nomeDe(`carrossel-${n + 1}`, 'jpg'));
+          b.onclick = async () => baixar(await paraBlob(canvas), nomeDe(`${modelo.id}-${n + 1}`, 'jpg'));
           fig.appendChild(b);
           return canvas;
         });
@@ -236,7 +243,7 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
         todos.classList.add('sm:col-span-2', 'lg:col-span-3');
         todos.onclick = async () => {
           for (const [n, c] of telas.entries()) {
-            baixar(await paraBlob(c), nomeDe(`carrossel-${n + 1}`, 'jpg'));
+            baixar(await paraBlob(c), nomeDe(`${modelo.id}-${n + 1}`, 'jpg'));
             await new Promise((r) => setTimeout(r, 400));
           }
         };
@@ -254,6 +261,7 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
 
     function travar(sim: boolean) {
       sel.disabled = sim;
+      caixaBoca.disabled = sim;
       abas.forEach((a) => (a.disabled = sim));
       grade.querySelectorAll('button').forEach((b) => (b.disabled = sim));
     }
@@ -269,7 +277,8 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
         if (minha !== rodada) return;
         materia = item.materia;
         imagens = r.imagens;
-        campoLegenda.value = legenda(materia);
+        caixaBoca.checked = materia.boca;
+        aplicarSecao();
         if (r.fotoFalhou) avisar('A foto desta matéria não carregou. Troque a foto em Matérias antes de publicar a arte.');
         else if (!materia.foto) avisar('Esta matéria não tem foto: as artes saem com a imagem de reserva.');
         montar();
@@ -277,6 +286,22 @@ const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
         avisar(e instanceof Error ? e.message : 'Não foi possível montar as artes.');
       }
     }
+
+    /* o Boca no Trombone nao tem modelo de story */
+    function aplicarSecao() {
+      const boca = caixaBoca.checked;
+      abas.find((a) => a.dataset.aba === 'story')!.classList.toggle('hidden', boca);
+      if (boca && formato === 'story') {
+        formato = 'post';
+        abas.forEach((x) => x.setAttribute('aria-selected', String(x.dataset.aba === formato)));
+      }
+      campoLegenda.value = legenda(materia, boca);
+    }
+    caixaBoca.addEventListener('change', () => {
+      if (!imagens) return;
+      aplicarSecao();
+      montar();
+    });
 
     abas.forEach((a) =>
       a.addEventListener('click', () => {

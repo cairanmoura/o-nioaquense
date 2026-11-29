@@ -6,9 +6,19 @@ Só entram texto e foto da matéria publicada.
 | Formato | Tamanho | Modelos |
 | --- | --- | --- |
 | Post de imagem única | 1080 x 1350 | clássico (papel), foto grande (verde), Plantão (vermelho) |
-| Carrossel | 1080 x 1350 | capa, uma lâmina por destaque do Direto ao Ponto (até 5), chamada final |
+| Carrossel | 1080 x 1350 | capa, uma lâmina por destaque do Direto ao Ponto (até 5), chamada final para ler no site |
 | Story | 1080 x 1920 | clássico, verde, Plantão (com área para o adesivo de link) |
-| Reels | 1080 x 1920, 30 s | foto, título e resumo desde o primeiro quadro; só a moldura se move |
+| Reels | 1080 x 1920, 30 s | foto, título e resumo desde o primeiro quadro; faixas verde, branca e vermelha que avançam e recuam e uma faixa reta com texto correndo |
+
+## Boca no Trombone
+
+Imagem única, carrossel e Reels com o megafone, o nome da seção e chamada para envio em
+`onioaquense.com/mande-sua-noticia`. No Reels a chamada entra aos 23 s. Os modelos são escolhidos
+sozinhos quando a matéria veio de um relato (legenda da foto "Imagem enviada pelo leitor"); no
+painel há a caixa "Matéria do Boca no Trombone" e no PC a opção `--boca`. Antes de publicar, apague
+do texto da matéria o nome e o telefone de quem denunciou.
+
+Dados públicos: ver `docs/diretrizes-transparencia-redes.md`.
 
 ## No painel
 

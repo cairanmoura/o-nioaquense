@@ -6,6 +6,7 @@
  *   npm run redes -- <link-ou-slug>                gera post, carrossel, story e Reels
  *   npm run redes -- <link> --musica trilha.mp3    Reels com musica
  *   Opcoes: --inicio 15 (segundo da musica)  --sem-video  --saida pasta
+ *           --boca (modelos do Boca no Trombone; automatico em materia vinda de relato)
  *
  * Precisa de: .env com o Supabase, Microsoft Edge ou Chrome, e ffmpeg (video).
  */
@@ -26,6 +27,7 @@ const { values: op, positionals } = parseArgs({
     inicio: { type: 'string', default: '0' },
     saida: { type: 'string' },
     'sem-video': { type: 'boolean', default: false },
+    boca: { type: 'boolean', default: false },
   },
 });
 
@@ -70,6 +72,7 @@ const { data: artigo, error } = await sb.from('articles').select('*').eq('status
 if (error) falhar(`Não consegui ler a matéria: ${error.message}`);
 if (!artigo) falhar(`Matéria publicada não encontrada: ${slug}`);
 const materia = materiaDoArtigo(artigo);
+const boca = op.boca || materia.boca;
 
 /* ---- foto e marcas embutidas na pagina de desenho ---- */
 const dataUrl = (buf, tipo) => `data:${tipo};base64,${Buffer.from(buf).toString('base64')}`;
@@ -103,10 +106,10 @@ const codigo = await empacotar({
       let materia, imagens;
       const telas = new Map();
       window.redes = {
-        async preparar(m, marcas) {
+        async preparar(m, marcas, boca) {
           materia = m;
           imagens = (await carregarImagens(marcas, m.foto)).imagens;
-          return { modelos: motor.MODELOS, slides: motor.numeroDeSlides(m), legenda: motor.legenda(m), duracao: motor.DURACAO_REELS };
+          return { modelos: motor.MODELOS, slides: motor.numeroDeSlides(m), legenda: motor.legenda(m, boca), duracao: motor.DURACAO_REELS };
         },
         quadro(id, opcoes) {
           const modelo = motor.MODELOS.find((x) => x.id === id);
@@ -187,17 +190,19 @@ try {
 
   await avaliar(`document.head.insertAdjacentHTML('beforeend', ${JSON.stringify(`<style>${fontes.join('')}</style>`)})`);
   await avaliar(codigo);
-  const info = await avaliar(`window.redes.preparar(${JSON.stringify(materia)}, ${JSON.stringify(marcas)})`);
+  const info = await avaliar(`window.redes.preparar(${JSON.stringify(materia)}, ${JSON.stringify(marcas)}, ${boca})`);
 
   const saida = resolve(op.saida ?? join(RAIZ, 'redes-saida', slug.slice(0, 60)));
   mkdirSync(saida, { recursive: true });
   const quadro = async (id, opcoes = {}) => Buffer.from(await avaliar(`window.redes.quadro(${JSON.stringify(id)}, ${JSON.stringify(opcoes)})`), 'base64');
 
-  for (const m of info.modelos) {
+  const modelos = info.modelos.filter((m) => Boolean(m.boca) === boca);
+  const video = modelos.find((m) => m.formato === 'reels').id;
+  for (const m of modelos) {
     if (m.formato === 'carrossel') {
-      for (let n = 0; n < info.slides; n++) writeFileSync(join(saida, `carrossel-${n + 1}.jpg`), await quadro(m.id, { slide: n }));
+      for (let n = 0; n < info.slides; n++) writeFileSync(join(saida, `${m.id}-${n + 1}.jpg`), await quadro(m.id, { slide: n }));
     } else if (m.formato === 'reels') {
-      writeFileSync(join(saida, 'reels-capa.jpg'), await quadro(m.id, { t: 0 }));
+      writeFileSync(join(saida, `${m.id}-capa.jpg`), await quadro(m.id, { t: 0 }));
     } else {
       writeFileSync(join(saida, `${m.id}.jpg`), await quadro(m.id));
     }
@@ -212,7 +217,7 @@ try {
     if (op.musica) args.push('-stream_loop', '-1', '-ss', String(Number(op.inicio) || 0), '-i', resolve(op.musica));
     args.push('-map', '0:v:0');
     if (op.musica) args.push('-map', '1:a:0', '-af', `afade=t=out:st=${info.duracao - 2}:d=2`, '-c:a', 'aac', '-b:a', '192k', '-ar', '48000');
-    args.push('-vf', 'scale=in_range=full:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '21', '-preset', 'medium', '-r', String(fps), '-t', String(info.duracao), '-movflags', '+faststart', join(saida, 'reels.mp4'));
+    args.push('-vf', 'scale=in_range=full:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '21', '-preset', 'medium', '-r', String(fps), '-t', String(info.duracao), '-movflags', '+faststart', join(saida, `${video}.mp4`));
 
     const ffmpeg = spawn('ffmpeg', args, { stdio: ['pipe', 'inherit', 'inherit'] });
     const fim = new Promise((ok, erro) => {
@@ -222,7 +227,7 @@ try {
     ffmpeg.stdin.on('error', () => {});
     const alimentar = (async () => {
       for (let n = 0; n < total && ffmpeg.exitCode === null; n++) {
-        const img = await quadro('reels', { t: n / fps });
+        const img = await quadro(video, { t: n / fps });
         if (!ffmpeg.stdin.write(img)) await Promise.race([new Promise((ok) => ffmpeg.stdin.once('drain', ok)), fim]);
         if (n % fps === 0) process.stdout.write(`\rGravando o Reels: ${n / fps}/${info.duracao} s`);
       }

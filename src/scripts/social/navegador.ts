@@ -56,6 +56,8 @@ export function formatoDeVideo(): string | null {
 }
 
 export interface OpcoesDeVideo {
+  /** 'reels' (padrao) ou 'boca-reels'. */
+  modelo?: string;
   musica?: File | null;
   /** Segundo da musica em que o video comeca. */
   inicio?: number;
@@ -71,7 +73,8 @@ export async function gravarReels(m: Materia, im: Imagens, o: OpcoesDeVideo = {}
   canvas.height = 1920;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('canvas indisponível');
-  desenhar(ctx, 'reels', m, im, { t: 0 });
+  const modelo = o.modelo ?? 'reels';
+  desenhar(ctx, modelo, m, im, { t: 0 });
 
   const fluxo = canvas.captureStream(30);
   let audio: AudioContext | null = null;
@@ -118,7 +121,7 @@ export async function gravarReels(m: Materia, im: Imagens, o: OpcoesDeVideo = {}
       const comeco = performance.now();
       const quadro = () => {
         const t = (performance.now() - comeco) / 1000;
-        desenhar(ctx, 'reels', m, im, { t: Math.min(t, DURACAO_REELS) });
+        desenhar(ctx, modelo, m, im, { t: Math.min(t, DURACAO_REELS) });
         desenhados++;
         o.aoAndar?.(Math.min(1, t / DURACAO_REELS));
         if (gravador.state !== 'recording') return;
