@@ -67,3 +67,6 @@ supabase/.temp/
 .tmp/
 build-log.txt
 dev.log
+
+# artes de redes sociais geradas no PC
+redes-saida/

@@ -1,0 +1,297 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { isAdmin } from '../../lib/auth';
+import { formatDateTime } from '../../lib/format';
+import { materiaDoArtigo } from '../../scripts/social/materia';
+import type { Article } from '../../lib/types';
+
+const session = Astro.locals.adminUser;
+if (!session) return Astro.redirect('/admin/login');
+if (!isAdmin(session)) return Astro.redirect('/admin');
+
+const supabase = Astro.locals.supabase;
+const idPedido = Astro.url.searchParams.get('id');
+let artigos: Article[] = [];
+let erro = false;
+
+if (supabase) {
+  const { data, error } = await supabase
+    .from('articles')
+    .select('*')
+    .eq('status', 'published')
+    .order('published_at', { ascending: false })
+    .limit(40);
+  erro = Boolean(error);
+  artigos = (data ?? []) as Article[];
+  if (idPedido && !artigos.some((a) => a.id === idPedido)) {
+    const { data: um } = await supabase.from('articles').select('*').eq('id', idPedido).maybeSingle();
+    if (um) artigos = [um as Article, ...artigos];
+  }
+}
+
+const itens = artigos.map((a) => ({ id: a.id, quando: formatDateTime(a.published_at ?? a.created_at), materia: materiaDoArtigo(a) }));
+const escolhido = itens.find((i) => i.id === idPedido)?.id ?? itens[0]?.id;
+/* "<" escapado: o JSON vai dentro de uma tag script */
+const dados = JSON.stringify(itens).replace(/</g, '\\u003c');
+---
+
+<AdminLayout title="Redes sociais" subtitle="Post, carrossel, story e Reels a partir de uma matéria">
+  <div class="mx-auto max-w-5xl">
+    {
+      itens.length === 0 ? (
+        <p class="rounded-[4px] border border-dashed border-pedra bg-branco p-8 text-center text-sm text-ink-soft">
+          {erro ? 'Não foi possível ler as matérias agora. Recarregue a página.' : 'Nenhuma matéria publicada ainda.'}
+        </p>
+      ) : (
+        <>
+          <label for="sel-materia" class="block text-sm font-semibold text-ink">Matéria</label>
+          <select id="sel-materia" class="mt-1 min-h-11 w-full rounded-[4px] border border-pedra bg-branco px-3 text-base text-ink">
+            {itens.map((i) => (
+              <option value={i.id} selected={i.id === escolhido}>
+                {i.quando} · {i.materia.titulo}
+              </option>
+            ))}
+          </select>
+          <p id="aviso" class="mt-2 hidden rounded-[4px] border border-nioaque-red bg-nioaque-red-50 p-3 text-sm font-medium text-nioaque-red-dark" role="alert" />
+
+          <div class="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Formato">
+            {[['post', 'Post'], ['carrossel', 'Carrossel'], ['story', 'Story'], ['reels', 'Reels 30 s']].map(([chave, nome], n) => (
+              <button type="button" role="tab" data-aba={chave} aria-selected={n === 0 ? 'true' : 'false'} class="min-h-11 rounded-[4px] border border-pedra bg-branco px-4 text-sm font-semibold text-ink aria-selected:border-nioaque-green aria-selected:bg-nioaque-green aria-selected:text-white">
+                {nome}
+              </button>
+            ))}
+          </div>
+
+          <div id="musica-box" class="mt-4 hidden rounded-[4px] border border-pedra bg-branco p-4">
+            <label for="musica" class="block text-sm font-semibold text-ink">Música de fundo (opcional)</label>
+            <input id="musica" type="file" accept="audio/*" class="mt-2 block w-full text-sm text-ink-soft" />
+            <label for="inicio" class="mt-3 block text-sm font-semibold text-ink">Começar a música no segundo</label>
+            <input id="inicio" type="number" min="0" step="1" value="0" class="mt-1 min-h-11 w-28 rounded-[4px] border border-pedra bg-branco px-3 text-base text-ink" />
+            <p class="mt-2 text-xs text-ink-muted">
+              Envie só áudio que o jornal tem direito de usar. Sem arquivo, o vídeo sai mudo e a música é escolhida no Instagram na hora de publicar.
+              A gravação leva 30 segundos: deixe esta tela aberta.
+            </p>
+          </div>
+
+          <div id="grade" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" />
+
+          <div class="mt-6 rounded-[4px] border border-pedra bg-branco p-4">
+            <label for="legenda" class="block text-sm font-semibold text-ink">Legenda sugerida</label>
+            <textarea id="legenda" rows="9" class="mt-2 w-full rounded-[4px] border border-pedra bg-branco p-3 text-sm text-ink" />
+            <button type="button" id="copiar" class="mt-2 min-h-11 rounded-[4px] bg-ink px-4 text-sm font-semibold text-white">Copiar legenda</button>
+          </div>
+          <script type="application/json" id="dados" set:html={dados} />
+        </>
+      )
+    }
+  </div>
+</AdminLayout>
+
+<script>
+  import { MODELOS, desenhar, legenda, numeroDeSlides, type Imagens, type Materia, type Modelo } from '../../scripts/social/motor';
+  import { carregarImagens, gravarReels, paraBlob } from '../../scripts/social/navegador';
+
+  const bruto = document.getElementById('dados')?.textContent;
+  if (bruto) iniciar(JSON.parse(bruto) as { id: string; materia: Materia }[]);
+
+  function iniciar(itens: { id: string; materia: Materia }[]) {
+    const enderecos = {
+      logoBranca: '/brand/logo-branca.svg',
+      logoVerde: '/brand/logo-verde.svg',
+      cavaleiroBranco: '/brand/cavaleiro-branco.svg',
+      cavaleiroVerde: '/brand/cavaleiro-verde.svg',
+    };
+    const sel = document.getElementById('sel-materia') as HTMLSelectElement;
+    const grade = document.getElementById('grade')!;
+    const aviso = document.getElementById('aviso')!;
+    const caixaMusica = document.getElementById('musica-box')!;
+    const campoLegenda = document.getElementById('legenda') as HTMLTextAreaElement;
+    const abas = [...document.querySelectorAll<HTMLButtonElement>('[data-aba]')];
+    let formato = 'post';
+    let materia: Materia;
+    let imagens: Imagens;
+    let rodada = 0;
+    let animacao = 0;
+    let gravando = false;
+
+    const avisar = (msg: string) => {
+      aviso.textContent = msg;
+      aviso.classList.toggle('hidden', !msg);
+    };
+
+    const nomeDe = (sufixo: string, ext: string) => `onioaquense-${materia.slug.slice(0, 40)}-${sufixo}.${ext}`;
+
+    function baixar(blob: Blob, nome: string) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = nome;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    }
+
+    function botao(rotulo: string, principal = true) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = rotulo;
+      b.className = principal
+        ? 'min-h-11 rounded-[4px] bg-nioaque-green px-4 text-sm font-semibold text-white disabled:opacity-50'
+        : 'min-h-11 rounded-[4px] border border-pedra bg-branco px-4 text-sm font-semibold text-ink disabled:opacity-50';
+      return b;
+    }
+
+    function cartao(modelo: Modelo, titulo: string, slide = 0) {
+      const fig = document.createElement('figure');
+      fig.className = 'flex flex-col gap-2 rounded-[4px] border border-pedra bg-branco p-3';
+      const canvas = document.createElement('canvas');
+      canvas.width = modelo.w;
+      canvas.height = modelo.h;
+      canvas.className = 'h-auto w-full rounded-[2px] border border-pedra';
+      canvas.setAttribute('role', 'img');
+      canvas.setAttribute('aria-label', `Prévia: ${titulo}`);
+      const ctx = canvas.getContext('2d')!;
+      desenhar(ctx, modelo.id, materia, imagens, { slide });
+      const legendaFig = document.createElement('figcaption');
+      legendaFig.className = 'text-sm font-semibold text-ink';
+      legendaFig.textContent = titulo;
+      fig.append(legendaFig, canvas);
+      grade.appendChild(fig);
+      return { fig, canvas, ctx };
+    }
+
+    function montar() {
+      cancelAnimationFrame(animacao);
+      grade.replaceChildren();
+      caixaMusica.classList.toggle('hidden', formato !== 'reels');
+      const modelos = MODELOS.filter((m) => m.formato === formato);
+
+      if (formato === 'reels') {
+        const modelo = modelos[0]!;
+        const { fig, ctx, canvas } = cartao(modelo, modelo.nome);
+        const comeco = performance.now();
+        const previa = () => {
+          if (!gravando) desenhar(ctx, 'reels', materia, imagens, { t: ((performance.now() - comeco) / 1000) % 30 });
+          animacao = requestAnimationFrame(previa);
+        };
+        previa();
+        const gerar = botao('Gravar vídeo (30 s)');
+        const capa = botao('Baixar capa', false);
+        const estado = document.createElement('p');
+        estado.className = 'text-sm font-medium text-ink-soft';
+        estado.setAttribute('aria-live', 'polite');
+        const saida = document.createElement('div');
+        saida.className = 'flex flex-col gap-2';
+        capa.onclick = async () => {
+          desenhar(ctx, 'reels', materia, imagens, { t: 0 });
+          baixar(await paraBlob(canvas), nomeDe('reels-capa', 'jpg'));
+        };
+        gerar.onclick = async () => {
+          gravando = true;
+          travar(true);
+          avisar('');
+          saida.replaceChildren();
+          try {
+            const video = await gravarReels(materia, imagens, {
+              musica: (document.getElementById('musica') as HTMLInputElement).files?.[0] ?? null,
+              inicio: Number((document.getElementById('inicio') as HTMLInputElement).value) || 0,
+              aoAndar: (f) => {
+                estado.textContent = `Gravando… ${Math.round(f * 30)} de 30 s`;
+                desenhar(ctx, 'reels', materia, imagens, { t: f * 30 });
+              },
+            });
+            estado.textContent = `Vídeo pronto (${(video.size / 1_048_576).toFixed(1).replace('.', ',')} MB). Assista antes de publicar.`;
+            const player = document.createElement('video');
+            player.controls = true;
+            player.playsInline = true;
+            player.src = URL.createObjectURL(video);
+            player.className = 'w-full rounded-[2px] border border-pedra';
+            const salvar = botao('Baixar vídeo MP4');
+            salvar.onclick = () => baixar(video, nomeDe('reels', 'mp4'));
+            saida.append(player, salvar);
+          } catch (e) {
+            estado.textContent = '';
+            avisar(e instanceof Error ? e.message : 'A gravação falhou.');
+          } finally {
+            gravando = false;
+            travar(false);
+          }
+        };
+        fig.append(gerar, capa, estado, saida);
+        return;
+      }
+
+      if (formato === 'carrossel') {
+        const modelo = modelos[0]!;
+        const total = numeroDeSlides(materia);
+        const telas = Array.from({ length: total }, (_, n) => {
+          const { fig, canvas } = cartao(modelo, `Lâmina ${n + 1} de ${total}`, n);
+          const b = botao('Baixar', false);
+          b.onclick = async () => baixar(await paraBlob(canvas), nomeDe(`carrossel-${n + 1}`, 'jpg'));
+          fig.appendChild(b);
+          return canvas;
+        });
+        const todos = botao(`Baixar as ${total} lâminas`);
+        todos.classList.add('sm:col-span-2', 'lg:col-span-3');
+        todos.onclick = async () => {
+          for (const [n, c] of telas.entries()) {
+            baixar(await paraBlob(c), nomeDe(`carrossel-${n + 1}`, 'jpg'));
+            await new Promise((r) => setTimeout(r, 400));
+          }
+        };
+        grade.prepend(todos);
+        return;
+      }
+
+      for (const modelo of modelos) {
+        const { fig, canvas } = cartao(modelo, modelo.nome);
+        const b = botao('Baixar imagem');
+        b.onclick = async () => baixar(await paraBlob(canvas), nomeDe(modelo.id, 'jpg'));
+        fig.appendChild(b);
+      }
+    }
+
+    function travar(sim: boolean) {
+      sel.disabled = sim;
+      abas.forEach((a) => (a.disabled = sim));
+      grade.querySelectorAll('button').forEach((b) => (b.disabled = sim));
+    }
+
+    async function trocarMateria() {
+      const minha = ++rodada;
+      cancelAnimationFrame(animacao);
+      grade.replaceChildren();
+      avisar('');
+      const item = itens.find((i) => i.id === sel.value) ?? itens[0]!;
+      try {
+        const r = await carregarImagens(enderecos, item.materia.foto);
+        if (minha !== rodada) return;
+        materia = item.materia;
+        imagens = r.imagens;
+        campoLegenda.value = legenda(materia);
+        if (r.fotoFalhou) avisar('A foto desta matéria não carregou. Troque a foto em Matérias antes de publicar a arte.');
+        else if (!materia.foto) avisar('Esta matéria não tem foto: as artes saem com a imagem de reserva.');
+        montar();
+      } catch (e) {
+        avisar(e instanceof Error ? e.message : 'Não foi possível montar as artes.');
+      }
+    }
+
+    abas.forEach((a) =>
+      a.addEventListener('click', () => {
+        formato = a.dataset.aba!;
+        abas.forEach((x) => x.setAttribute('aria-selected', String(x === a)));
+        if (imagens) montar();
+      }),
+    );
+    sel.addEventListener('change', trocarMateria);
+    document.getElementById('copiar')?.addEventListener('click', async (e) => {
+      const b = e.currentTarget as HTMLButtonElement;
+      await navigator.clipboard.writeText(campoLegenda.value);
+      b.textContent = 'Legenda copiada';
+      setTimeout(() => (b.textContent = 'Copiar legenda'), 2000);
+    });
+    trocarMateria();
+  }
+</script>

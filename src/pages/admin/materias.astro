@@ -116,6 +116,7 @@ const photoOf = (u: string | null) => (u && !/\.svg(\?|$)|^\/(covers|artes)/i.te
                 <div class="mt-2 flex flex-wrap gap-2 text-xs font-semibold">
                   <a href={`/admin/materias/${a.id}`} class="rounded-[4px] border border-pedra px-3 py-1.5 text-ink hover:border-nioaque-green hover:text-nioaque-green">Editar</a>
                   {a.status === 'published' && <a href={`/noticia/${a.slug}`} target="_blank" rel="noopener" class="rounded-[4px] border border-pedra px-3 py-1.5 text-ink hover:border-nioaque-green">Ver no site</a>}
+                  {a.status === 'published' && <a href={`/admin/redes?id=${a.id}`} class="rounded-[4px] border border-pedra px-3 py-1.5 text-ink hover:border-nioaque-green">Artes</a>}
                   {a.status !== 'published' && <button type="button" data-act="publish" data-id={a.id} class="rounded-[4px] bg-nioaque-green px-3 py-1.5 text-white hover:bg-nioaque-green-dark">Publicar</button>}
                   {a.status === 'published' && <button type="button" data-act="draft" data-id={a.id} class="rounded-[4px] border border-pedra px-3 py-1.5 text-ink hover:border-nioaque-red">Tirar do ar</button>}
                   <button type="button" data-act="delete" data-id={a.id} data-title={a.title} class="rounded-[4px] border border-nioaque-red px-3 py-1.5 text-nioaque-red-dark hover:bg-nioaque-red hover:text-white">Excluir</button>
