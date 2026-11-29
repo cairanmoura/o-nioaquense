@@ -179,7 +179,8 @@ export interface MarketQuote {
   symbol: string;
   label: string;
   value: number;
-  change_percent: number;
+  /** null quando a fonte nao informa a variacao */
+  change_percent: number | null;
   unit: string | null;
   updated_at: string;
 }

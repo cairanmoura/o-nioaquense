@@ -1,11 +1,5 @@
--- Cotacoes da faixa Agro (home). Valores iniciais de REFERENCIA: atualize
--- pela tabela public.market_quotes (value, change_percent, updated_at).
--- O dolar e' atualizado automaticamente pelo cron horario.
+-- Cotacoes da faixa Agro (home): uma linha por symbol (dolar, boi_gordo, soja) em
+-- public.market_quotes, gravada pelo cron (src/lib/quotes.ts).
+-- Sem valores iniciais: a versao anterior inseria numeros de "referencia" inventados,
+-- o que viola a regra de zero dados ficticios (CLAUDE.md). Sem dado, a faixa mostra "--".
 create unique index if not exists market_quotes_symbol_key on public.market_quotes (symbol);
-
-insert into public.market_quotes (symbol, label, value, change_percent, unit)
-values
-  ('dolar',     'Dólar Comercial',         5.04,   0, 'R$'),
-  ('boi_gordo', 'Arroba do Boi Gordo (MS)', 300.00, 0, 'R$/@'),
-  ('soja',      'Saca de Soja 60kg (Maracaju)', 125.00, 0, 'R$/sc')
-on conflict (symbol) do nothing;

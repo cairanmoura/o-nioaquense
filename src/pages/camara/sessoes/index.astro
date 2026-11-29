@@ -6,7 +6,7 @@ import { createServiceClient } from '../../../lib/supabase/server';
 import { lerProposicoesNormalizadas, producaoDosVereadores, type ResultadoNormalizacao } from '../../../lib/camara-dados';
 import { dataLocal } from '../../../lib/transparencia-store';
 import { VEREADORES } from '../../../lib/transparencia';
-import { CANAL_YOUTUBE, PORTAL_CAMARA, estadoAoVivo, lerSessoes, tipoDaSessao, type SessaoCamara } from '../../../lib/camara-sessoes';
+import { CANAL_YOUTUBE, PORTAL_CAMARA, estadoAoVivo, lerSessoes, tipoDaSessao, tituloComDataErrada, tituloDaSessao, type SessaoCamara } from '../../../lib/camara-sessoes';
 
 /**
  * /camara/sessoes
@@ -40,6 +40,10 @@ if (sb) props = await lerProposicoesNormalizadas(sb, ano);
 const doAno = sessoes.filter((s) => s.data.startsWith(String(ano)));
 const destaque = aoVivo.vivo ?? sessoes.find((s) => s.videos.length)?.videos.at(-1) ?? null;
 const destaqueSessao = destaque ? sessoes.find((s) => s.videos.some((v) => v.id === destaque.id)) : null;
+
+// Titulo com a data real: o digitado no YouTube pode trazer a data errada (24/11/2026 saiu como "dia 18")
+const destaqueTitulo = destaqueSessao ? tituloDaSessao(destaqueSessao) : (destaque?.titulo ?? "");
+const destaqueDivergente = destaque && destaqueSessao ? tituloComDataErrada(destaque, destaqueSessao.data) : false;
 
 const fmtData = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 const fmtDiaSemana = (iso: string) => new Intl.DateTimeFormat('pt-BR', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
@@ -92,15 +96,18 @@ const titulo = 'Sessões da Câmara Municipal de Nioaque: ao vivo, vídeos e ata
                 {aoVivo.vivo ? 'Ao vivo agora' : 'Última sessão'}
               </h2>
               <div class="mt-4 grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-                <YoutubePlayer id={destaque.id} titulo={destaque.titulo} aoVivo={Boolean(aoVivo.vivo)} />
+                <YoutubePlayer id={destaque.id} titulo={destaqueTitulo} aoVivo={Boolean(aoVivo.vivo)} />
                 <div class="rounded-[4px] border border-pedra bg-branco p-4">
-                  <p class="font-editorial text-lg font-extrabold leading-snug text-ink">{destaque.titulo}</p>
+                  <p class="font-editorial text-lg font-extrabold leading-snug text-ink">{destaqueTitulo}</p>
                   <dl class="mt-3 space-y-1.5 text-sm text-ink-soft">
                     {destaqueSessao && <div><dt class="inline font-semibold text-ink">Data: </dt><dd class="inline">{fmtDiaSemana(destaqueSessao.data)}, {fmtData(destaqueSessao.data)}</dd></div>}
                     {destaque.inicio && <div><dt class="inline font-semibold text-ink">Início: </dt><dd class="inline tabular-nums">{fmtHoraLocal(destaque.inicio)}</dd></div>}
                     {destaque.duracaoSeg ? <div><dt class="inline font-semibold text-ink">Duração: </dt><dd class="inline tabular-nums">{fmtDuracao(destaque.duracaoSeg)}</dd></div> : null}
                     {destaque.views != null && <div><dt class="inline font-semibold text-ink">Visualizações: </dt><dd class="inline tabular-nums">{destaque.views}</dd></div>}
                   </dl>
+                  {destaqueDivergente && (
+                    <p class="mt-3 text-xs leading-relaxed text-ink-muted">No YouTube, a Câmara publicou este vídeo como “{destaque.titulo}”. A data acima é a do início da transmissão.</p>
+                  )}
                   {destaqueSessao && (
                     <a href={`/camara/sessoes/${destaqueSessao.data}`} class="mt-4 inline-flex min-h-[44px] items-center rounded-[4px] bg-nioaque-green px-4 text-sm font-bold text-white hover:bg-nioaque-green-dark">Ver a página da sessão</a>
                   )}

@@ -15,10 +15,16 @@ export const CNPJ_PREFEITURA = '03073699000108';
 
 const UA = 'Mozilla/5.0 (compatible; ONioaquense/1.0; +https://onioaquense.com)';
 
-async function getJson<T>(url: string, headers: Record<string, string> = {}, tentativas = 3): Promise<T | null> {
+/** Conta as chamadas feitas (o plano gratis do Worker aceita no maximo 50 por execucao, contando as do Supabase). */
+export interface Contador {
+  n: number;
+}
+
+async function getJson<T>(url: string, headers: Record<string, string> = {}, tentativas = 3, cont?: Contador): Promise<T | null> {
   for (let i = 0; i < tentativas; i++) {
     try {
-      const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json', ...headers } });
+      if (cont) cont.n++;
+      const r = await fetch(url, { headers: { 'user-agent': UA, accept: 'application/json', ...headers }, signal: AbortSignal.timeout(20_000) });
       if (r.status === 429 || r.status >= 500) {
         await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
         continue;
@@ -241,7 +247,7 @@ async function emendasDoAno(ano: number): Promise<ResumoEstado['emendas'] | null
   if (!rec) return { total: 0, quantidade: 0, lista: [] };
   let txt = '';
   try {
-    const r = await fetch(rec.url, { headers: { 'user-agent': UA } });
+    const r = await fetch(rec.url, { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(30_000) });
     if (!r.ok) return null;
     txt = await r.text();
   } catch {
@@ -332,13 +338,15 @@ export interface EmendaFederal {
 type RecursoRecebido = { anoMes: number; nomeOrgaoSuperior: string; nomeOrgao: string; valor: number };
 type ProgramaMes = { dataReferencia: string; valor: number; quantidadeBeneficiados: number };
 
-async function transferencias(ano: number, chave: string): Promise<ResumoFederal['transferencias'] | null> {
+async function transferencias(ano: number, chave: string, cont?: Contador): Promise<ResumoFederal['transferencias'] | null> {
   const h = { 'chave-api-dados': chave };
   const todos: RecursoRecebido[] = [];
   for (let pagina = 1; pagina <= 60; pagina++) {
     const r = await getJson<RecursoRecebido[]>(
       `${CGU}/despesas/recursos-recebidos?mesAnoInicio=01/${ano}&mesAnoFim=12/${ano}&codigoFavorecido=${CNPJ_PREFEITURA}&pagina=${pagina}`,
       h,
+      3,
+      cont,
     );
     if (r === null) return null;
     if (!r.length) break;
@@ -369,14 +377,14 @@ async function transferencias(ano: number, chave: string): Promise<ResumoFederal
   return { total: porMes.reduce((s, v) => s + v, 0), porMes, porMinisterio, ultimoMes };
 }
 
-async function programa(nome: string, rota: string, ano: number, chave: string): Promise<ResumoFederal['programas'][number] | null> {
+async function programa(nome: string, rota: string, ano: number, chave: string, cont?: Contador): Promise<ResumoFederal['programas'][number] | null> {
   const h = { 'chave-api-dados': chave };
   const porMes: { mes: number; valor: number; beneficiarios: number }[] = [];
   const hoje = new Date();
   const ultimoMesAno = ano === hoje.getUTCFullYear() ? hoje.getUTCMonth() + 1 : 12;
   let falhas = 0;
   for (let mes = 1; mes <= ultimoMesAno; mes++) {
-    const r = await getJson<ProgramaMes[]>(`${CGU}/${rota}?mesAno=${ano}${String(mes).padStart(2, '0')}&codigoIbge=${IBGE_MUNICIPIO}&pagina=1`, h);
+    const r = await getJson<ProgramaMes[]>(`${CGU}/${rota}?mesAno=${ano}${String(mes).padStart(2, '0')}&codigoIbge=${IBGE_MUNICIPIO}&pagina=1`, h, 3, cont);
     if (r === null) {
       falhas++;
       continue;
@@ -393,11 +401,14 @@ async function programa(nome: string, rota: string, ano: number, chave: string):
 const TRANSFEREGOV = 'https://api.transferegov.gestao.gov.br/transferenciasespeciais';
 
 /** Emendas Pix (transferencia especial) cujo beneficiario e' a Prefeitura. Planos impedidos (refeitos) ficam de fora. */
-async function emendasEspeciais(ano: number): Promise<EmendaEspecial[] | null> {
+async function emendasEspeciais(ano: number, cont?: Contador): Promise<EmendaEspecial[] | null> {
   const planos = await getJson<
     { id_plano_acao: number; situacao_plano_acao: string; nome_parlamentar_emenda_plano_acao: string; valor_custeio_plano_acao: number; valor_investimento_plano_acao: number }[]
   >(
     `${TRANSFEREGOV}/plano_acao_especial?cnpj_beneficiario_plano_acao=eq.${CNPJ_PREFEITURA}&ano_plano_acao=eq.${ano}&select=id_plano_acao,situacao_plano_acao,nome_parlamentar_emenda_plano_acao,valor_custeio_plano_acao,valor_investimento_plano_acao`,
+    {},
+    3,
+    cont,
   );
   if (!planos) return null;
   const validos = planos.filter((p) => !/IMPEDIDO/i.test(p.situacao_plano_acao));
@@ -405,6 +416,9 @@ async function emendasEspeciais(ano: number): Promise<EmendaEspecial[] | null> {
   const ids = validos.map((p) => p.id_plano_acao).join(',');
   const emp = await getJson<{ id_plano_acao: number; valor_empenho: number; data_emissao_empenho: string }[]>(
     `${TRANSFEREGOV}/empenho_especial?id_plano_acao=in.(${ids})&select=id_plano_acao,valor_empenho,data_emissao_empenho&order=data_emissao_empenho.asc`,
+    {},
+    3,
+    cont,
   );
   if (!emp) return null;
   const out: EmendaEspecial[] = [];
@@ -425,16 +439,24 @@ async function emendasEspeciais(ano: number): Promise<EmendaEspecial[] | null> {
 /**
  * Emendas da lista oficial (API de Dados) de parlamentares de MS cujo destino e' Nioaque.
  * A API nao filtra por municipio, entao consulta autor por autor e filtra aqui.
- * Falha de um autor nao derruba o resto.
+ * Falha de um autor nao derruba o resto. Para quando o contador passa de `limite` e devolve onde parou.
  */
-async function emendasPorAutores(ano: number, chave: string): Promise<EmendaFederal[]> {
+async function emendasPorAutores(
+  ano: number,
+  chave: string,
+  inicio: { autor: number; pagina: number; achadas: EmendaFederal[] },
+  cont: Contador,
+  limite: number,
+): Promise<{ achadas: EmendaFederal[]; autor: number; pagina: number; fim: boolean }> {
   const h = { 'chave-api-dados': chave };
-  const out = new Map<string, EmendaFederal>();
-  for (const autor of AUTORES_EMENDAS) {
-    for (let pagina = 1; pagina <= 8; pagina++) {
+  const out = new Map<string, EmendaFederal>(inicio.achadas.map((e) => [e.codigo, e]));
+  for (let a = inicio.autor; a < AUTORES_EMENDAS.length; a++) {
+    for (let pagina = a === inicio.autor ? inicio.pagina : 1; pagina <= 8; pagina++) {
+      // cada pagina pode custar ate 3 chamadas (novas tentativas)
+      if (cont.n + 3 > limite) return { achadas: [...out.values()], autor: a, pagina, fim: false };
       const r = await getJson<
         { codigoEmenda: string; autor: string; tipoEmenda: string; funcao: string; subfuncao: string; localidadeDoGasto: string; valorEmpenhado: string; valorPago: string }[]
-      >(`${CGU}/emendas?ano=${ano}&nomeAutor=${encodeURIComponent(autor)}&pagina=${pagina}`, h);
+      >(`${CGU}/emendas?ano=${ano}&nomeAutor=${encodeURIComponent(AUTORES_EMENDAS[a])}&pagina=${pagina}`, h, 3, cont);
       await new Promise((ok) => setTimeout(ok, 700));
       if (!r || !r.length) break;
       for (const x of r) {
@@ -451,23 +473,79 @@ async function emendasPorAutores(ano: number, chave: string): Promise<EmendaFede
       }
     }
   }
-  return [...out.values()].sort((a, b) => b.empenhado - a.empenhado);
+  return { achadas: [...out.values()], autor: AUTORES_EMENDAS.length, pagina: 1, fim: true };
 }
 
+/**
+ * Leitura do Governo Federal em fases, guardada entre uma execucao e outra.
+ * A leitura inteira passa de 50 chamadas (em novembro de 2026 eram 57) e o Worker do plano gratis recusa a 51a,
+ * inclusive a gravacao no Supabase: a etapa estourava, a rodada ficava presa nela e a Transparencia parou de
+ * atualizar em 08/11/2026. Cada fase cabe com folga numa execucao.
+ */
+export interface ParcialFederal {
+  ano: number;
+  fase: 'base' | 'bolsa' | 'bpc' | 'emendas';
+  transferencias?: ResumoFederal['transferencias'];
+  especiais?: EmendaEspecial[];
+  programas: ResumoFederal['programas'];
+  emendas: { autor: number; pagina: number; achadas: EmendaFederal[] };
+}
+
+/** Chamadas externas por execucao (sobra margem para as leituras e gravacoes no Supabase). */
+const LIMITE_FEDERAL = 36;
+
+const PROGRAMAS = {
+  bolsa: ['Bolsa Família', 'novo-bolsa-familia-por-municipio'],
+  bpc: ['Benefício de Prestação Continuada (BPC)', 'bpc-por-municipio'],
+} as const;
+
+/** Faz uma fase. null = fonte fora do ar (a fase e' repetida na proxima tentativa). */
+export async function passoFederal(
+  ano: number,
+  chave: string,
+  anterior: ParcialFederal | null,
+): Promise<{ pronto: ResumoFederal } | { parcial: ParcialFederal } | null> {
+  const p: ParcialFederal = anterior ?? { ano, fase: 'base', programas: [], emendas: { autor: 0, pagina: 1, achadas: [] } };
+  const cont: Contador = { n: 0 };
+  if (p.fase === 'base') {
+    const trf = await transferencias(ano, chave, cont);
+    if (!trf) return null;
+    const especiais = await emendasEspeciais(ano, cont);
+    if (!especiais) return null;
+    return { parcial: { ...p, fase: 'bolsa', transferencias: trf, especiais } };
+  }
+  if (p.fase === 'bolsa' || p.fase === 'bpc') {
+    const [nome, rota] = PROGRAMAS[p.fase];
+    const prog = await programa(nome, rota, ano, chave, cont);
+    // programa sem nenhum mes lido fica de fora (como antes), sem travar o resto
+    const programas = prog ? [...p.programas, prog] : p.programas;
+    return { parcial: { ...p, fase: p.fase === 'bolsa' ? 'bpc' : 'emendas', programas } };
+  }
+  const e = await emendasPorAutores(ano, chave, p.emendas, cont, LIMITE_FEDERAL);
+  const emendas = { autor: e.autor, pagina: e.pagina, achadas: e.achadas };
+  if (!e.fim) return { parcial: { ...p, emendas } };
+  if (!p.transferencias || !p.especiais) return { parcial: { ano, fase: 'base', programas: [], emendas: { autor: 0, pagina: 1, achadas: [] } } };
+  return {
+    pronto: {
+      ano,
+      geradoEm: new Date().toISOString(),
+      transferencias: p.transferencias,
+      especiais: p.especiais,
+      emendas: e.achadas.sort((a, b) => b.empenhado - a.empenhado),
+      programas: p.programas,
+    },
+  };
+}
+
+/** Leitura completa de uma vez (para scripts locais, sem o limite do Worker). */
 export async function buscarFederal(ano: number, chave: string | undefined): Promise<ResumoFederal | null> {
   if (!chave) return null;
-  const trf = await transferencias(ano, chave);
-  if (!trf) return null;
-  const programas: ResumoFederal['programas'] = [];
-  for (const [nome, rota] of [
-    ['Bolsa Família', 'novo-bolsa-familia-por-municipio'],
-    ['Benefício de Prestação Continuada (BPC)', 'bpc-por-municipio'],
-  ] as const) {
-    const p = await programa(nome, rota, ano, chave);
-    if (p) programas.push(p);
+  let parcial: ParcialFederal | null = null;
+  for (let i = 0; i < 50; i++) {
+    const r = await passoFederal(ano, chave, parcial);
+    if (!r) return null;
+    if ('pronto' in r) return r.pronto;
+    parcial = r.parcial;
   }
-  const especiais = await emendasEspeciais(ano);
-  if (!especiais) return null;
-  const emendas = await emendasPorAutores(ano, chave);
-  return { ano, geradoEm: new Date().toISOString(), transferencias: trf, especiais, emendas, programas };
+  return null;
 }

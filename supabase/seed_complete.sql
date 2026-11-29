@@ -146,20 +146,23 @@ create table if not exists public.reader_submissions (
 
 create table if not exists public.market_quotes (
   id uuid primary key default gen_random_uuid(),
-  symbol text not null,
+  symbol text not null unique,
   label text not null,
   value numeric not null,
-  change_percent numeric default 0,
+  change_percent numeric, -- null quando a fonte nao informa a variacao
   unit text,
   updated_at timestamptz default now()
 );
 
 create table if not exists public.lottery_results (
   id uuid primary key default gen_random_uuid(),
-  game text not null,
-  draw_date date not null,
-  numbers text[] default '{}',
-  created_at timestamptz default now()
+  modality text not null,
+  contest_number text not null,
+  contest_date date not null,
+  numbers jsonb not null default '[]'::jsonb,
+  prize_value text,
+  created_at timestamptz not null default now(),
+  unique (modality, contest_number, contest_date)
 );
 
 create table if not exists public.bus_schedules (

@@ -20,6 +20,10 @@ const blocks = [
   { label: 'Saca de Soja 60kg', sub: 'Maracaju / Região', quote: find('soja', 'soja_maracaju', 'saca_soja'), prefix: 'R$ ' },
 ];
 
+// Cotacao com mais de 3 dias sem atualizar mostra a data (a fonte pode ter parado de publicar)
+const diasAtras = (iso: string) => (Date.now() - Date.parse(iso)) / 86_400_000;
+const fmtDia = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', timeZone: 'America/Campo_Grande' }).format(new Date(iso));
+
 const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 ---
 
@@ -30,7 +34,9 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2,
     <dl class="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3 sm:gap-10">
       {
         blocks.map(({ label, sub, quote, prefix }) => {
-          const up = (quote?.change_percent ?? 0) >= 0;
+          const change = quote?.change_percent ?? null;
+          const up = (change ?? 0) >= 0;
+          const velha = quote?.updated_at && diasAtras(quote.updated_at) > 3 ? fmtDia(quote.updated_at) : null;
           return (
             <div>
               <dt class="text-sm font-semibold text-mercado-rotulo">{label}</dt>
@@ -38,14 +44,14 @@ const fmt = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2,
                 <span class="text-[30px] font-semibold leading-[34px] tabular-nums text-[#F7F5F0]">
                   {quote ? `${prefix}${fmt(quote.value)}` : '--'}
                 </span>
-                {quote && (
+                {quote && change != null && (
                   <span class:list={['text-xs font-bold tabular-nums', up ? 'text-[#6FCB8B]' : 'text-nioaque-red-light']}>
                     {up ? '▲ +' : '▼ '}
-                    {fmt(quote.change_percent)}%
+                    {fmt(change)}%
                   </span>
                 )}
               </dd>
-              <p class="mt-0.5 text-xs text-mercado-rotulo">{sub}</p>
+              <p class="mt-0.5 text-xs text-mercado-rotulo">{velha ? `${sub} · em ${velha}` : sub}</p>
             </div>
           );
         })

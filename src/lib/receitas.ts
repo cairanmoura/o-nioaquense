@@ -52,7 +52,7 @@ interface Linha {
 
 async function pegar(path: string): Promise<Linha[] | null> {
   try {
-    const r = await fetch(`${TESOURO}/${path}`, { headers: { accept: 'application/json' } });
+    const r = await fetch(`${TESOURO}/${path}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return null;
     const j = (await r.json()) as { items?: Linha[] };
     return j.items ?? [];

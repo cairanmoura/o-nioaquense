@@ -844,9 +844,10 @@ export async function processEntry(supabase: any, env: any, source: any, input: 
 /* Cotacoes                                                                   */
 /* -------------------------------------------------------------------------- */
 
-export async function refreshQuotes(supabase: any) {
-  await refreshDollarQuote(supabase);
-  await refreshAgroQuotes(supabase);
+export async function refreshQuotes(supabase: any): Promise<string> {
+  const dolar = await refreshDollarQuote(supabase);
+  const agro = await refreshAgroQuotes(supabase);
+  return `dolar: ${dolar} | boi: ${agro.boi_gordo ?? "-"} | soja: ${agro.soja ?? "-"}${agro.avisos.length ? ` | avisos: ${agro.avisos.join("; ")}` : ""}`;
 }
 
 /* -------------------------------------------------------------------------- */

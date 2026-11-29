@@ -5,7 +5,7 @@ import YoutubePlayer from '../../../components/YoutubePlayer.astro';
 import { createServiceClient } from '../../../lib/supabase/server';
 import { lerProposicoesNormalizadas } from '../../../lib/camara-dados';
 import { vereadorPorSlug } from '../../../lib/camara-vereadores';
-import { CANAL_YOUTUBE, PORTAL_CAMARA, contarTipo, estadoAoVivo, lerSessoes, janelaDaSessao, proposicoesDaSessao, tipoDaSessao, urlProposicao } from '../../../lib/camara-sessoes';
+import { CANAL_YOUTUBE, PORTAL_CAMARA, contarTipo, estadoAoVivo, lerSessoes, janelaDaSessao, proposicoesDaSessao, tipoDaSessao, tituloComDataErrada, tituloDaSessao, urlProposicao } from '../../../lib/camara-sessoes';
 
 /**
  * /camara/sessoes/2026-11-03
@@ -43,6 +43,8 @@ const duracao = (seg: number | null) => {
 const tipoSessao = tipoDaSessao(sessao);
 const numero = sessao.portal?.numero ?? null;
 const titulo = `${tipoSessao}${numero ? ` nº ${numero}` : ''} da Câmara de Nioaque, ${fmtData(data)}`;
+const tituloVideo = tituloDaSessao(sessao);
+const videosComDataErrada = sessao.videos.filter((v) => tituloComDataErrada(v, data));
 const descSessao = tipoSessao === 'Sessão' ? 'sessão' : `sessão ${tipoSessao.toLowerCase()}`;
 const v0 = sessao.videos[0] ?? null;
 const totalViews = sessao.videos.reduce((s, v) => s + (v.views ?? 0), 0);
@@ -59,7 +61,7 @@ const resumoGrupos = gruposOrd.map(([t, l]) => contarTipo(t, l.length)).join(', 
 const jsonLd = sessao.videos.map((v) => ({
   '@context': 'https://schema.org',
   '@type': 'VideoObject',
-  name: v.titulo,
+  name: sessao.videos.length > 1 ? `${tituloVideo} (parte ${sessao.videos.indexOf(v) + 1})` : tituloVideo,
   description: `${titulo}. Transmissão no canal oficial da Câmara Municipal de Nioaque.`,
   thumbnailUrl: `https://i.ytimg.com/vi/${v.id}/hqdefault.jpg`,
   uploadDate: v.inicio ?? undefined,
@@ -87,14 +89,19 @@ const jsonLd = sessao.videos.map((v) => ({
         {sessao.videos.length > 0 ? (
           sessao.videos.map((v, i) => (
             <div>
-              {sessao.videos.length > 1 && <p class="mb-2 text-sm font-semibold text-ink">Parte {i + 1}: {v.titulo}</p>}
-              <YoutubePlayer id={v.id} titulo={v.titulo} aoVivo={v.estado === 'ao-vivo'} />
+              {sessao.videos.length > 1 && <p class="mb-2 text-sm font-semibold text-ink">Parte {i + 1}</p>}
+              <YoutubePlayer id={v.id} titulo={sessao.videos.length > 1 ? `${tituloVideo} (parte ${i + 1})` : tituloVideo} aoVivo={v.estado === 'ao-vivo'} />
             </div>
           ))
         ) : (
           <p class="rounded-[4px] border border-dashed border-line-strong bg-nioaque-white p-8 text-center text-sm text-ink-soft">
             Esta sessão não tem vídeo no{' '}
             <a class="font-semibold text-nioaque-green-dark underline" href={`${CANAL_YOUTUBE}/streams`} rel="noopener" target="_blank">canal oficial da Câmara</a>.
+          </p>
+        )}
+        {videosComDataErrada.length > 0 && (
+          <p class="text-xs leading-relaxed text-ink-muted">
+            No YouTube, a Câmara publicou {videosComDataErrada.length > 1 ? 'os vídeos' : 'o vídeo'} como {videosComDataErrada.map((v) => `“${v.titulo}”`).join(' e ')}. A data desta página é a do início da transmissão.
           </p>
         )}
 

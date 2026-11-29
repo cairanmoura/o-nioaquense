@@ -4,7 +4,7 @@ import { handle } from '../node_modules/@astrojs/cloudflare/dist/utils/handler.j
 import { refreshLotteries } from './lib/lotteries';
 import { syncXColumnists } from './lib/xsync';
 import { X_FLAG_HANDLE } from './lib/colunas';
-import { passoTransparencia, transparenciaCron } from './lib/transparencia-job';
+import { passoTransparencia, registrarErroPasso, transparenciaCron } from './lib/transparencia-job';
 import { modosDaVarredura, passoCamara } from './lib/camara-sessoes';
 import { buscarDadosInstar, buscarNoticias } from './lib/camara-dados';
 import { gerarRascunhoSemana } from './lib/camara-rascunho';
@@ -116,9 +116,16 @@ export function createExports(manifest: any) {
           console.log(`xposts: ${r.inserted} novo(s)`, r.errors.join(' | '));
           msg.ack();
         } else if (job.type === 'transparencia') {
-          const r = await passoTransparencia(supabase, (env as any).CGU_API_KEY);
-          console.log('transparencia:', r.info);
-          if (r.continua) await env.NEWS_QUEUE.send({ type: 'transparencia' } satisfies NewsJob, { delaySeconds: r.atraso });
+          try {
+            const r = await passoTransparencia(supabase, (env as any).CGU_API_KEY);
+            console.log('transparencia:', r.info);
+            if (r.continua) await env.NEWS_QUEUE.send({ type: 'transparencia' } satisfies NewsJob, { delaySeconds: r.atraso });
+          } catch (e: any) {
+            // erro conta como falha da etapa (sem isto a mensagem ia para a fila de descarte e a rodada parava)
+            const motivo = String(e?.message ?? e);
+            console.error('transparencia: erro no passo:', motivo);
+            if (await registrarErroPasso(supabase, motivo)) await env.NEWS_QUEUE.send({ type: 'transparencia' } satisfies NewsJob, { delaySeconds: 300 });
+          }
           msg.ack();
         } else if (job.type === 'camara') {
           const anoCamara = dataLocal().y;
@@ -130,7 +137,7 @@ export function createExports(manifest: any) {
           console.log('camara:', job.modo, textoCamara);
           msg.ack();
         } else if (job.type === 'quotes') {
-          await refreshQuotes(supabase);
+          console.log("quotes:", await refreshQuotes(supabase));
           msg.ack();
         } else if (job.type === 'lotteries') {
           console.log('lotteries:', JSON.stringify(await refreshLotteries(supabase)));

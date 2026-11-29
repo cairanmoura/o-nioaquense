@@ -246,6 +246,7 @@ export async function buscarBruto(entidade: string, ano: number): Promise<RawEmp
   try {
     const r = await fetch(`${BASE_API}/despesas/${entidade}/0101${ano}/${fim}`, {
       headers: { Authorization: authHeader() },
+      signal: AbortSignal.timeout(30_000),
     });
     if (r.status === 404) return [];
     if (!r.ok) return null;
@@ -261,7 +262,7 @@ export async function buscarDetalheApi(entidade: string, ano: string, numero: st
   let r: Response | null = null;
   for (let tentativa = 0; tentativa < 2; tentativa++) {
     try {
-      r = await fetch(`${BASE_API}/empenho/${entidade}/${numero}/${ano}/${orgao}`, { headers: { Authorization: authHeader() } });
+      r = await fetch(`${BASE_API}/empenho/${entidade}/${numero}/${ano}/${orgao}`, { headers: { Authorization: authHeader() }, signal: AbortSignal.timeout(15_000) });
       if (r.ok || r.status === 404) break;
     } catch {
       r = null;

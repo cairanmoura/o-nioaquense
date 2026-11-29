@@ -448,6 +448,25 @@ export function tipoDaSessao(s: SessaoCamara): string {
   return 'Sessão';
 }
 
+const fmtDataExtenso = (iso: string) =>
+  new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+/**
+ * Titulo da sessao montado com a data real (inicio da transmissao ou ata), e nao com o titulo digitado no YouTube:
+ * a Camara ja publicou a sessao de 24/11/2026 como "SESSAO ORDINARIA DO DIA 18 DE NOVEMBRO DE 2026".
+ */
+export function tituloDaSessao(s: SessaoCamara): string {
+  const tipo = tipoDaSessao(s);
+  const nome = tipo === 'Sessão' ? 'Sessão' : `Sessão ${tipo.replace(/^sess[ãa]o\s+/i, '')}`;
+  return `${nome}${s.portal?.numero ? ` nº ${s.portal.numero}` : ''} de ${fmtDataExtenso(s.data)}`;
+}
+
+/** O titulo que a Camara deu ao video traz uma data diferente da data real da sessao? */
+export function tituloComDataErrada(v: VideoSessao, data: string): boolean {
+  const d = dataDoTitulo(v.titulo);
+  return d != null && d !== data;
+}
+
 const TIPOS: Record<string, [string, string]> = {
   PL: ['projeto de lei', 'projetos de lei'],
   PLC: ['projeto de lei complementar', 'projetos de lei complementar'],

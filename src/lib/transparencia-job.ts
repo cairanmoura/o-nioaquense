@@ -20,7 +20,7 @@ import {
 } from './transparencia';
 import { buscarReceitas } from './receitas';
 import { buscarFolha, buscarFolhaCamara, type ResumoFolha } from './folha';
-import { buscarEstado, buscarFederal, buscarIbge } from './externas';
+import { buscarEstado, buscarIbge, passoFederal, type ParcialFederal } from './externas';
 import { histEscalao, histVereadores, mesclarHist } from './folha-hist';
 import { chaveEmpenho, ENTIDADE_PREFEITURA, montarResumoPref, orgaoDe, ORGAOS_TENTAR } from './prefeitura';
 import { CONFIG_PADRAO, dataLocal, devidaHoje, gravarChave, lerChave, type ConfigAtualizacao } from './transparencia-store';
@@ -35,11 +35,18 @@ export interface Estado {
   origem?: 'agenda' | 'manual' | 'primeira';
   erros?: number;
   ultimoErro?: string;
+  /** etapa que o cron precisou retomar sem que ela tivesse avancado (o passo morreu sem gravar o estado) */
+  travadoEm?: string;
+  /** `passoEm` visto na ultima retomada: se nao mudou, a etapa nao avancou desde entao */
+  travadoPasso?: string;
+  retomadas?: number;
 }
 
 const LOTE = 20;
 const SIMULTANEAS = 5;
 const MAX_ERROS = 6;
+/** Retomadas seguidas sem avanco antes de pular a etapa (o cron roda a cada 10 min: ~30 min travada). */
+const MAX_RETOMADAS = 3;
 
 export const chaveResumo = (entidade: 'camara' | 'prefeitura' | 'receitas' | 'folha' | 'folhacamara', ano: number) => `resumo:${entidade}:${ano}`;
 export const chaveLista = (ano: number) => `lista:prefeitura:${ano}`;
@@ -47,6 +54,8 @@ export const chaveLista = (ano: number) => `lista:prefeitura:${ano}`;
 export const chaveIbge = 'ext:ibge';
 export const chaveEstado = (ano: number) => `ext:estado:${ano}`;
 export const chaveFederal = (ano: number) => `ext:federal:${ano}`;
+/** leitura federal em andamento (feita em fases: a inteira nao cabe numa execucao do Worker) */
+const chaveFederalParcial = (ano: number) => `parcial:federal:${ano}`;
 
 export function anosCamara(): number[] {
   const atual = anoAtual();
@@ -104,10 +113,32 @@ export async function transparenciaCron(sb: SupabaseClient, queue: any): Promise
   const est = await lerEstado(sb);
   const cfg = await lerConfig(sb);
   if (est.pendentes.length) {
-    const parado = Date.now() - Date.parse(est.passoEm ?? est.iniciadoEm ?? '1970-01-01');
+    const passoEm = est.passoEm ?? est.iniciadoEm ?? '1970-01-01';
+    const parado = Date.now() - Date.parse(passoEm);
     if (parado > 10 * 60_000) {
+      // Um passo que estoura o tempo do Worker morre sem gravar o estado: sem isto, a rodada ficava presa na mesma
+      // etapa para sempre e nenhuma rodada nova comecava (foi o que deixou os dados parados em 08/11/2026).
+      const alvo = est.pendentes[0];
+      const retomadas = est.travadoEm === alvo && est.travadoPasso === passoEm ? (est.retomadas ?? 0) + 1 : 1;
+      if (retomadas > MAX_RETOMADAS) {
+        est.pendentes.shift();
+        est.ultimoErro = `${alvo}: travou ${MAX_RETOMADAS} vezes seguidas sem resposta da fonte; pulado nesta rodada`;
+        est.erros = 0;
+        est.travadoEm = undefined;
+        est.travadoPasso = undefined;
+        est.retomadas = 0;
+        est.passoEm = new Date().toISOString();
+        if (!est.pendentes.length) est.fimEm = est.passoEm;
+        await gravarChave(sb, 'estado', est);
+        if (est.pendentes.length) await queue.send({ type: 'transparencia' });
+        return `pulada ${alvo}`;
+      }
+      est.travadoEm = alvo;
+      est.travadoPasso = passoEm;
+      est.retomadas = retomadas;
+      await gravarChave(sb, 'estado', est);
       await queue.send({ type: 'transparencia' });
-      return 'retomada';
+      return `retomada ${alvo} (${retomadas}/${MAX_RETOMADAS})`;
     }
     return 'em andamento';
   }
@@ -144,6 +175,25 @@ function compactar(d: Detalhe, guardarHistorico: boolean): Detalhe {
     licitacao: d.licitacao,
     contrato: d.contrato,
   };
+}
+
+/**
+ * Passo que lancou excecao (erro inesperado, gravacao recusada): conta como falha da etapa, como as falhas de fonte,
+ * para a rodada nao ficar presa nela. Devolve se ainda ha etapas.
+ */
+export async function registrarErroPasso(sb: SupabaseClient, msg: string): Promise<boolean> {
+  const est = await lerEstado(sb);
+  if (!est.pendentes.length) return false;
+  est.erros = (est.erros ?? 0) + 1;
+  est.ultimoErro = `${est.pendentes[0]}: ${msg.slice(0, 300)}`;
+  est.passoEm = new Date().toISOString();
+  if (est.erros >= MAX_ERROS) {
+    est.pendentes.shift();
+    est.erros = 0;
+    if (!est.pendentes.length) est.fimEm = est.passoEm;
+  }
+  await gravarChave(sb, 'estado', est);
+  return est.pendentes.length > 0;
 }
 
 /** Faz um lote de trabalho. Devolve se ainda ha o que fazer e em quantos segundos reenfileirar. */
@@ -226,9 +276,30 @@ export async function passoTransparencia(sb: SupabaseClient, chaveFederalApi?: s
       await gravarChave(sb, 'estado', est);
       return { continua: est.pendentes.length > 0, atraso: 1, info: 'federal: sem chave da API (CGU_API_KEY), pulado' };
     }
-    const dado = nome === 'ibge' ? await buscarIbge() : nome === 'estado' ? await buscarEstado(ano) : await buscarFederal(ano, chaveFederalApi);
+    if (nome === 'federal') {
+      const chaveP = chaveFederalParcial(ano);
+      const prev = await lerChave<ParcialFederal>(sb, chaveP);
+      // leitura parcial de mais de 6 h (rodada anterior que parou no meio): recomeca do zero
+      const emCurso = prev && prev.valor.ano === ano && Date.now() - Date.parse(prev.atualizadoEm) < 6 * 3600_000 ? prev.valor : null;
+      const r = await passoFederal(ano, chaveFederalApi!, emCurso);
+      if (!r) return falhar('federal: fonte fora do ar');
+      if ('parcial' in r) {
+        await gravarChave(sb, chaveP, r.parcial);
+        est.erros = 0;
+        await gravarChave(sb, 'estado', est);
+        return { continua: true, atraso: 2, info: `federal ${ano}: fase ${r.parcial.fase}${r.parcial.fase === 'emendas' ? ` (autor ${r.parcial.emendas.autor})` : ''}` };
+      }
+      await gravarChave(sb, chaveFederal(ano), r.pronto);
+      est.pendentes.shift();
+      est.erros = 0;
+      est.ultimoErro = undefined;
+      if (!est.pendentes.length) est.fimEm = new Date().toISOString();
+      await gravarChave(sb, 'estado', est);
+      return { continua: est.pendentes.length > 0, atraso: 1, info: `federal ${ano}: pronto` };
+    }
+    const dado = nome === 'ibge' ? await buscarIbge() : await buscarEstado(ano);
     if (!dado) return falhar(`${nome}: fonte fora do ar`);
-    await gravarChave(sb, nome === 'ibge' ? chaveIbge : nome === 'estado' ? chaveEstado(ano) : chaveFederal(ano), dado);
+    await gravarChave(sb, nome === 'ibge' ? chaveIbge : chaveEstado(ano), dado);
     est.pendentes.shift();
     est.erros = 0;
     est.ultimoErro = undefined;

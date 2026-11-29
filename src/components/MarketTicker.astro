@@ -37,7 +37,8 @@ const formatValue = (quote: MarketQuote) => {
     >
       <ul>
         {quotes.map((quote) => {
-          const up = quote.change_percent >= 0;
+          const change = quote.change_percent;
+          const up = (change ?? 0) >= 0;
 
           return (
             <li class="flex items-center justify-between gap-3 px-4 py-2.5">
@@ -47,6 +48,7 @@ const formatValue = (quote: MarketQuote) => {
                   {quote.symbol === 'dolar' ? 'R$ ' : ''}
                   {formatValue(quote)}
                 </span>
+                {change != null && (
                 <span
                   class:list={[
                     'text-xs font-semibold',
@@ -54,12 +56,13 @@ const formatValue = (quote: MarketQuote) => {
                   ]}
                 >
                   {up ? '+' : ''}
-                  {quote.change_percent.toLocaleString('pt-BR', {
+                  {change.toLocaleString('pt-BR', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}
                   %
                 </span>
+                )}
               </span>
             </li>
           );

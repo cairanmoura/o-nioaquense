@@ -662,7 +662,7 @@ export async function getMarketQuotes(locals: App.Locals): Promise<MarketQuote[]
         symbol: String(row.symbol ?? ''),
         label: String(row.label ?? ''),
         value: Number(row.value ?? 0),
-        change_percent: Number(row.change_percent ?? 0),
+        change_percent: row.change_percent == null ? null : Number(row.change_percent),
         unit: row.unit ? String(row.unit) : null,
         updated_at: String(row.updated_at ?? new Date().toISOString()),
       }),
