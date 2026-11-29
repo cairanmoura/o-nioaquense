@@ -109,7 +109,7 @@ const botaoPng = 'inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bord
 const ICONE_PDF = 'M7 3h7l5 5v13H7z M14 3v5h5 M9.5 13h5 M9.5 17h5';
 const folhaDe = (slug: string) => {
   const f = folha?.itens[slug];
-  return f && f.nome ? f : null;
+  return f && f.nome && f.bruto > 0 ? f : null;
 };
 const refFolhaTxt = folha ? folha.ref.slice(5) + '/' + folha.ref.slice(0, 4) : '';
 const folhaEscalao = escalao.map((a) => folhaDe(a.slug)).filter((f): f is NonNullable<ReturnType<typeof folhaDe>> => f !== null);

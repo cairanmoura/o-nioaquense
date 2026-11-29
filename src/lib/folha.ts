@@ -97,13 +97,14 @@ export async function buscarFolha(ano: number, mesAtual: number, parcial?: Resum
   if (parcial) {
     [a, m] = parcial.ref.split('-').map(Number) as [number, number];
   } else {
-    // O mes corrente costuma ainda nao ter folha: tenta ate 3 meses para tras
+    // O mes corrente costuma ainda nao ter folha fechada (o portal ja lista os nomes, com valores
+    // zerados): tenta ate 3 meses para tras ate o prefeito aparecer com salario liquido positivo
     const prefeito = ESCALAO.find((x) => x.grupo === 'prefeito');
     let achou = false;
     for (let i = 0; i < 4 && prefeito; i++) {
       const r = await buscar(cookie, a, m, prefeito.ultimo);
       if (r === null) return null;
-      if (r.some((s) => palavras(s.nome).includes(prefeito.primeiro))) {
+      if (r.some((s) => s.salarioLiquido > 0 && palavras(s.nome).includes(prefeito.primeiro))) {
         achou = true;
         break;
       }

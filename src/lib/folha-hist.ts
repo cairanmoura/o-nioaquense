@@ -20,7 +20,14 @@ export type FolhaHist = Record<string, Record<string, FolhaMes>>;
 export const chaveFolhaHist = (ano: number) => `folha:hist:${ano}`;
 
 export async function lerHist(sb: SupabaseClient, ano: number): Promise<FolhaHist> {
-  return (await lerChave<FolhaHist>(sb, chaveFolhaHist(ano)))?.valor ?? {};
+  const h = (await lerChave<FolhaHist>(sb, chaveFolhaHist(ano)))?.valor ?? {};
+  // linhas de folha ainda nao fechada (bruto zerado) nao sao salario: ficam de fora
+  const limpo: FolhaHist = {};
+  for (const [competencia, itens] of Object.entries(h)) {
+    const validos = Object.entries(itens).filter(([, f]) => f.bruto > 0);
+    if (validos.length) limpo[competencia] = Object.fromEntries(validos);
+  }
+  return limpo;
 }
 
 export async function mesclarHist(sb: SupabaseClient, ano: number, competencia: string, itens: Record<string, FolhaMes>): Promise<void> {
@@ -33,7 +40,7 @@ export async function mesclarHist(sb: SupabaseClient, ano: number, competencia: 
 /** Prefeito, vice e secretarios (itens da folha ja lidos, com linha no mes). */
 export function histEscalao(itens: Record<string, FolhaItem>): Record<string, FolhaMes> {
   const out: Record<string, FolhaMes> = {};
-  for (const [slug, f] of Object.entries(itens)) if (f.nome) out[slug] = { base: f.base, bruto: f.bruto, descontos: f.descontos, liquido: f.liquido };
+  for (const [slug, f] of Object.entries(itens)) if (f.nome && f.bruto > 0) out[slug] = { base: f.base, bruto: f.bruto, descontos: f.descontos, liquido: f.liquido };
   return out;
 }
 

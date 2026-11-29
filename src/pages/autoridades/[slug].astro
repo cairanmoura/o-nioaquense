@@ -116,7 +116,7 @@ if (exec && resumoPref) {
     ultimoMes: 0,
     categorias: [],
     licitacao: { com: 0, sem: 0 },
-    escalao: [{ slug: a.slug, nome: a.nome, cargo: a.cargo, cargoCurto: cargoCurto(a.cargo), foto: a.foto, total: a.total, qtd: a.qtd, diarias: a.diarias, folha: f && f.nome ? f : null, lista: a.lista.slice(0, 12).map((l) => ({ d: l.d, valor: l.valor, tipo: l.tipo, secretaria: l.secretaria })) }],
+    escalao: [{ slug: a.slug, nome: a.nome, cargo: a.cargo, cargoCurto: cargoCurto(a.cargo), foto: a.foto, total: a.total, qtd: a.qtd, diarias: a.diarias, folha: f && f.nome && f.bruto > 0 ? f : null, lista: a.lista.slice(0, 12).map((l) => ({ d: l.d, valor: l.valor, tipo: l.tipo, secretaria: l.secretaria })) }],
     secretarias: [],
     areas: [],
     fornecedores: [],
