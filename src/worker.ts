@@ -21,11 +21,48 @@ import {
   type NewsJob,
 } from './lib/pipeline';
 
+/**
+ * Endereco canonico: https://onioaquense.com (sem www).
+ *
+ * - `www.onioaquense.com` -> 301 para o dominio sem www (mesmo caminho).
+ * - `http://` -> 301 para `https://`.
+ * - Robos de previa de link nunca recebem redirecionamento
+ *   (WhatsApp, Facebook, Instagram, Telegram, X, LinkedIn, Discord, Slack...).
+ *   Quem digita so "onioaquense.com" numa conversa gera um link `http://`;
+ *   varios desses robos nao seguem o redirecionamento e a previa saia vazia.
+ *   Para eles a pagina vai direto (og:url e canonical continuam em https).
+ *   Para valer, o "Always Use HTTPS" da zona no Cloudflare precisa estar
+ *   desligado: este Worker passa a fazer o redirecionamento.
+ */
+const CANONICAL_HOST = 'onioaquense.com';
+const PREVIEW_BOTS =
+  /facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|instagram|telegrambot|twitterbot|linkedinbot|discordbot|slackbot|skypeuripreview|pinterest|redditbot|applebot|embedly|vkshare|viber|line\/|kakaotalk|snapchat|tumblr|bitlybot|google-inspectiontool|googleother/i;
+
+function canonicalRedirect(request: Request): Response | null {
+  const url = new URL(request.url);
+  const host = url.hostname.toLowerCase();
+  const isWww = host === `www.${CANONICAL_HOST}`;
+  const isHttp = url.protocol === 'http:' && host !== 'localhost' && host !== '127.0.0.1';
+  if (!isWww && !isHttp) return null;
+
+  if (PREVIEW_BOTS.test(request.headers.get('user-agent') ?? '')) return null;
+
+  url.protocol = 'https:';
+  url.hostname = isWww ? CANONICAL_HOST : url.hostname;
+  url.port = '';
+  return new Response(null, {
+    status: 301,
+    headers: { Location: url.toString(), 'Cache-Control': 'public, max-age=86400', Vary: 'User-Agent' },
+  });
+}
+
 // O manifest e' injetado pelo Astro em tempo de build.
 export function createExports(manifest: any) {
   const app = new App(manifest);
 
   const fetch = async (request: any, env: any, context: any) => {
+    const canonical = canonicalRedirect(request);
+    if (canonical) return canonical;
     return await handle(manifest, app, request, env, context);
   };
 
