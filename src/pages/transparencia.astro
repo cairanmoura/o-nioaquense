@@ -161,15 +161,14 @@ if (sb && entidade === 'prefeitura' && resumoPref && (q || orgaoSel || areaSel |
   description={entidade === 'prefeitura' ? 'Despesas, secretarias, primeiro escalão, maiores fornecedores, receitas e gráficos da Prefeitura de Nioaque, com dados do portal oficial.' : 'Despesas, diárias, vereadores, fornecedores e folha da Câmara Municipal de Nioaque, com dados do portal oficial.'}
 >
   <div class="mx-auto w-full max-w-5xl px-4 pb-16 sm:px-6">
-    <header class="mt-5 mb-4 border-b-2 border-nioaque-green pb-3">
-      <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-nioaque-green">{entidade === 'prefeitura' ? 'Prefeitura Municipal de Nioaque' : 'Câmara Municipal de Nioaque'}</p>
-      <h1 class="mt-0.5 font-editorial text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Transparência</h1>
-      <p class="mt-1 text-sm text-ink-soft">O dinheiro público é de todos. <strong class="text-nioaque-green-dark">Dados do portal oficial, atualizados semanalmente.</strong></p>
+    <header class="mt-5 mb-4">
+      <h1 class="font-editorial text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">Transparência</h1>
+      <p class="mt-1 text-sm text-ink-soft">O dinheiro público é de todos. Veja como {entidade === 'prefeitura' ? 'a Prefeitura' : 'a Câmara'} de Nioaque gasta, com dados oficiais.</p>
     </header>
 
-    <nav aria-label="Órgão" class="mb-3 flex gap-2">
-      <a href="?entidade=prefeitura" aria-current={entidade === 'prefeitura' ? 'page' : undefined} class:list={['inline-flex min-h-[44px] items-center rounded-[4px] border px-5 text-base font-bold', entidade === 'prefeitura' ? 'border-nioaque-green bg-nioaque-green text-white' : 'border-pedra bg-branco text-ink hover:border-nioaque-green']}>Prefeitura</a>
-      <a href="?entidade=camara" aria-current={entidade === 'camara' ? 'page' : undefined} class:list={['inline-flex min-h-[44px] items-center rounded-[4px] border px-5 text-base font-bold', entidade === 'camara' ? 'border-nioaque-green bg-nioaque-green text-white' : 'border-pedra bg-branco text-ink hover:border-nioaque-green']}>Câmara</a>
+    <nav aria-label="Órgão" class="mb-4 grid grid-cols-2 rounded-[4px] border border-pedra bg-branco p-1">
+      <a href="?entidade=prefeitura" aria-current={entidade === 'prefeitura' ? 'page' : undefined} class:list={['inline-flex min-h-[44px] items-center justify-center rounded-[4px] text-base font-bold', entidade === 'prefeitura' ? 'bg-nioaque-green text-white' : 'text-ink hover:text-nioaque-green-dark']}>Prefeitura</a>
+      <a href="?entidade=camara" aria-current={entidade === 'camara' ? 'page' : undefined} class:list={['inline-flex min-h-[44px] items-center justify-center rounded-[4px] text-base font-bold', entidade === 'camara' ? 'bg-nioaque-green text-white' : 'text-ink hover:text-nioaque-green-dark']}>Câmara</a>
     </nav>
 
     {entidade === 'prefeitura' && (

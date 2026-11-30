@@ -148,17 +148,19 @@ const volta = exec ? '/transparencia?entidade=prefeitura&aba=escalao' : '/transp
   <div class="mx-auto w-full max-w-4xl px-4 pb-16 sm:px-6">
     <a href={volta} class="mt-5 inline-flex min-h-[44px] items-center text-sm font-semibold text-ink-soft hover:text-nioaque-green-dark">← Voltar para Transparência / Autoridades</a>
 
-    <header class="mt-2 flex flex-wrap items-start gap-4 border-b-2 border-nioaque-green pb-5">
-      {foto && <img src={foto} alt={`Foto de ${nomeExib}`} width="80" height="80" class="h-20 w-20 shrink-0 rounded-[4px] border border-pedra object-cover object-top" />}
-      <div class="min-w-0 flex-1">
-        <h1 class="font-editorial text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl">{nomeExib}</h1>
-        {civil && <p class="text-sm text-ink-soft">{civil}</p>}
-        <p class="mt-1 text-sm font-semibold text-ink">{cargoCurto(cargo)}{partido ? ` · ${partido}` : ''}</p>
+    <header class="mt-2 border-b-2 border-nioaque-green pb-5 sm:flex sm:items-start sm:justify-between sm:gap-4">
+      <div class="flex min-w-0 items-start gap-4">
+        {foto && <img src={foto} alt={`Foto de ${nomeExib}`} width="96" height="96" class="h-24 w-24 shrink-0 rounded-[4px] border border-pedra bg-foto-reserva object-cover object-top" />}
+        <div class="min-w-0 flex-1">
+          <h1 class="font-editorial text-[clamp(1.75rem,7vw,2.25rem)] font-extrabold leading-tight tracking-tight text-ink [overflow-wrap:anywhere]">{nomeExib}</h1>
+          {civil && <p class="text-sm text-ink-soft">{civil}</p>}
+          <p class="mt-1 text-sm font-semibold text-ink">{cargoCurto(cargo)}{partido ? ` · ${partido}` : ''}</p>
+        </div>
       </div>
       {exportJson && (
-        <button type="button" data-png-pref={exec ? exportModo : undefined} data-exportar-png={ver ? exportModo : undefined} class={botao}>
+        <button type="button" data-png-pref={exec ? exportModo : undefined} data-exportar-png={ver ? exportModo : undefined} class={`${botao} mt-4 w-full justify-center sm:mt-0 sm:w-auto sm:shrink-0`}>
           <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14" /></svg>
-          <span data-rotulo>Baixar Card (Redes Sociais)</span>
+          <span data-rotulo>Baixar card para redes sociais</span>
         </button>
       )}
     </header>

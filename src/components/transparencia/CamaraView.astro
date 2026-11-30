@@ -191,10 +191,10 @@ const exportData = resumo
   : null;
 
 const ABAS = [
-  { id: 'vereadores', label: 'Vereadores e diárias' },
-  { id: 'resumo', label: 'Resumo geral' },
-  { id: 'contratos', label: 'Contratos e fornecedores' },
-  { id: 'servidores', label: 'Servidores e folha' },
+  { id: 'vereadores', label: 'Vereadores', desc: 'Salário, viagens pagas e projetos de cada um', icone: 'pessoas' },
+  { id: 'resumo', label: 'Para onde vai o dinheiro', desc: 'Gastos da Câmara por tipo e por mês', icone: 'pizza' },
+  { id: 'contratos', label: 'Contratos e empresas', desc: 'Quem vende para a Câmara e por quanto', icone: 'contrato' },
+  { id: 'servidores', label: 'Servidores e folha', desc: 'Quanto custa a equipe e quem trabalha lá', icone: 'cracha' },
 ];
 const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` : '');
 ---
@@ -210,59 +210,55 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
 
   {resumo && resumo.empenhos.length > 0 && exportData && (
     <>
-      <!-- ============================ TOPO FIXO ============================ -->
-      <div class="mb-3 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <nav aria-label="Ano" class="flex gap-1">
-          {anos.map((a) => (
-            <a
-              href={`?entidade=camara&ano=${a}&aba=${aba}`}
-              aria-current={a === ano ? 'true' : undefined}
-              class:list={['inline-flex min-h-[44px] min-w-[56px] items-center justify-center rounded-[4px] border px-3 text-sm font-semibold tabular-nums', a === ano ? 'border-nioaque-green bg-nioaque-green text-white' : 'border-pedra bg-branco text-ink hover:border-nioaque-green']}
-            >
-              {a}
-            </a>
-          ))}
-        </nav>
-      </div>
-
-      <section aria-label="Resumo do ano" class="mb-5">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <p class="text-xs font-bold uppercase tracking-[0.12em] text-nioaque-green">Total geral da Câmara · pago em {ano}</p>
-          <button type="button" data-exportar-png="" class={botao}>
-            <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONE_IMG} /></svg>
-            <span data-rotulo>Salvar como imagem</span>
-          </button>
+      <!-- ============================ RESUMO (enxuto) ============================ -->
+      <section aria-label="Resumo do ano" class="mb-4 rounded-[4px] border border-pedra bg-branco p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs font-bold uppercase tracking-[0.12em] text-nioaque-green">Pago pela Câmara em</p>
+          <nav aria-label="Ano" class="flex gap-1 print:hidden">
+            {anos.map((a) => (
+              <a
+                href={`?entidade=camara&ano=${a}&aba=${aba}`}
+                aria-current={a === ano ? 'true' : undefined}
+                class:list={['inline-flex min-h-[44px] min-w-[52px] items-center justify-center rounded-[4px] border px-2 text-sm font-semibold tabular-nums', a === ano ? 'border-nioaque-green bg-nioaque-green text-white' : 'border-pedra bg-branco text-ink hover:border-nioaque-green']}
+              >
+                {a}
+              </a>
+            ))}
+          </nav>
         </div>
-        <div class="mt-1 flex flex-wrap items-baseline gap-x-6 gap-y-1">
-          <p class="font-editorial text-[clamp(2rem,9vw,3.25rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(resumo.totalPago)}</p>
-          {pop && (
-            <p class="text-base text-ink">
-              <strong class="tabular-nums">{brl(resumo.totalPago / pop.valor)}</strong> por habitante
-              <span class="block text-xs text-ink-soft">População estimada de {pop.valor.toLocaleString('pt-BR')} (IBGE, {pop.ano}).</span>
-            </p>
-          )}
-        </div>
+        <p class="mt-1 font-editorial text-[clamp(1.75rem,8vw,3rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(resumo.totalPago)}</p>
         <p class="mt-2 text-sm text-ink">
-          Folha e diárias pesam <strong class="tabular-nums">{pctFolhaDiarias.toFixed(1).replace('.', ',')}%</strong> do total
-          <span class="text-ink-soft">(folha {pct1(cat('folha'))}% · diárias {pct1(cat('diarias'))}%)</span>.
+          {pop && <><strong class="tabular-nums">{brl(resumo.totalPago / pop.valor)}</strong> por morador · </>}<span class="text-ink-soft">{periodo}</span>
         </p>
-        <p class="mt-1 text-sm text-ink-soft">
-          {periodo}. Liquidado: <abbr title="Serviço ou produto já recebido e conferido" class="no-underline"><span class="tabular-nums">{brl(resumo.totalLiquidado)}</span></abbr>
-          · Reservado (empenhado): <abbr title="Valor separado no orçamento para a despesa" class="no-underline"><span class="tabular-nums">{brl(resumo.totalEmpenhado)}</span></abbr>
-          · {resumo.empenhos.length} despesas.{atual ? ` Atualizado semanalmente (última vez em ${atual}).` : ''}
-        </p>
+        <details class="mt-2">
+          <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-nioaque-green-dark">Entenda este número</summary>
+          <p class="text-sm text-ink-soft">
+            É o dinheiro que já saiu do cofre. Folha e diárias pesam <strong class="tabular-nums text-ink">{pctFolhaDiarias.toFixed(1).replace('.', ',')}%</strong> do total
+            (folha {pct1(cat('folha'))}% · diárias {pct1(cat('diarias'))}%).
+            Liquidado (serviço ou produto já recebido): <span class="tabular-nums">{brl(resumo.totalLiquidado)}</span>.
+            Reservado no orçamento (empenhado): <span class="tabular-nums">{brl(resumo.totalEmpenhado)}</span>. São {resumo.empenhos.length} despesas.
+            {pop && ` O valor por morador usa a população estimada de ${pop.valor.toLocaleString('pt-BR')} (IBGE, ${pop.ano}).`}
+            {atual ? ` Dados do portal oficial, atualizados toda semana (última vez em ${atual}).` : ''}
+          </p>
+        </details>
       </section>
 
-      <form id="busca" method="get" action="#busca" class="mb-5 scroll-mt-24 print:hidden">
-        <input type="hidden" name="entidade" value="camara" />
-        <input type="hidden" name="ano" value={ano} />
-        <input type="hidden" name="aba" value={aba} />
-        <label class="sr-only" for="q-cam">Pesquisar fornecedor, CNPJ, servidor ou despesa</label>
-        <div class="flex gap-2">
-          <input id="q-cam" name="q" value={q} type="search" placeholder="Pesquisar fornecedor, CNPJ, servidor ou despesa..." class="min-h-[48px] min-w-0 flex-1 rounded-[4px] border-2 border-pedra bg-branco px-4 text-base text-ink focus:border-nioaque-green" />
-          <button type="submit" class={`${botao} min-h-[48px] px-5`}>Buscar</button>
-        </div>
-      </form>
+      <details id="busca" open={Boolean(q)} class="mb-5 scroll-mt-24 rounded-[4px] border border-pedra bg-branco print:hidden">
+        <summary class="flex min-h-[48px] cursor-pointer items-center gap-2 px-4 text-sm font-semibold text-ink">
+          <svg viewBox="0 0 24 24" class="h-5 w-5 text-nioaque-green-dark" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4" /></svg>
+          Pesquisar fornecedor, CNPJ ou despesa
+        </summary>
+        <form method="get" action="#busca" class="border-t border-pedra p-3">
+          <input type="hidden" name="entidade" value="camara" />
+          <input type="hidden" name="ano" value={ano} />
+          <input type="hidden" name="aba" value={aba} />
+          <label class="sr-only" for="q-cam">Pesquisar fornecedor, CNPJ, servidor ou despesa</label>
+          <div class="flex gap-2">
+            <input id="q-cam" name="q" value={q} type="search" placeholder="Ex.: combustível, nome da empresa" class="min-h-[48px] min-w-0 flex-1 rounded-[4px] border-2 border-pedra bg-branco px-3 text-base text-ink focus:border-nioaque-green" />
+            <button type="submit" class={`${botao} min-h-[48px] px-4`}>Buscar</button>
+          </div>
+        </form>
+      </details>
 
       {q && (
         <section id="lista" class={`${cartao} mb-8`} aria-label="Resultados da busca">
@@ -741,6 +737,14 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
           </div>
         )}
       </section>
+
+      <div class="mt-8 flex flex-wrap items-center gap-2 border-t border-pedra pt-4 print:hidden">
+        <p class="w-full text-sm font-semibold text-ink">Baixar e compartilhar</p>
+        <button type="button" data-exportar-png="" class="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] border border-nioaque-green bg-branco px-4 text-sm font-semibold text-nioaque-green-dark hover:bg-nioaque-green-50 disabled:opacity-60">
+          <svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONE_IMG} /></svg>
+          <span data-rotulo>Imagem do resumo</span>
+        </button>
+      </div>
     </>
   )}
 </div>

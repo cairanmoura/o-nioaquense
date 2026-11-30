@@ -1,11 +1,13 @@
 ---
 /**
- * Abas da Transparência. Cada aba é um link real (?aba=...): funciona sem JavaScript.
- * Com JavaScript, trocamos o painel na hora (sem recarregar nem rolar a página).
+ * Menu de temas da Transparência: cartões grandes com ícone, título e o que a pessoa encontra ali.
+ * Substitui a antiga faixa de abas com rolagem lateral (no celular o terceiro item ficava cortado).
+ * Cada cartão é um link real (?aba=...): funciona sem JavaScript.
+ * Com JavaScript, o painel troca na hora e a página rola até o tema escolhido.
  * Os painéis são `<section role="tabpanel" data-painel="id" hidden>` escritos por quem usa este componente.
  */
 interface Props {
-  abas: { id: string; label: string }[];
+  abas: { id: string; label: string; desc: string; icone: string }[];
   ativa: string;
   /** parâmetros da URL a preservar (entidade, ano, q...) */
   params: Record<string, string | number>;
@@ -13,43 +15,65 @@ interface Props {
 const { abas, ativa, params } = Astro.props;
 const href = (id: string) => {
   const p = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), aba: id });
-  return `?${p.toString()}#abas`;
+  return `?${p.toString()}#secao`;
 };
+const ICONES: Record<string, string> = {
+  pizza: 'M12 3a9 9 0 1 0 9 9h-9z M14 3.3A9 9 0 0 1 20.7 10H14z',
+  caminhao: 'M3 7h11v9H3z M14 10h4l3 3v3h-7 M7 18a2 2 0 1 0 0-.01 M17 18a2 2 0 1 0 0-.01',
+  pessoas: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20a6 6 0 0 1 12 0 M17 11a2.5 2.5 0 1 0 0-5 M16 14.5a5 5 0 0 1 5 5.5',
+  entrada: 'M12 3v12m0 0-4-4m4 4 4-4M5 21h14',
+  contrato: 'M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6',
+  cracha: 'M6 4h12v17H6z M10 4V2h4v2 M12 12a2 2 0 1 0 0-.01 M9 17a3 3 0 0 1 6 0',
+};
+const nomeAtiva = abas.find((a) => a.id === ativa)?.label ?? '';
 ---
 
-<nav id="abas" data-abas role="tablist" aria-label="Seções da página" class="-mx-4 mb-6 flex scroll-mt-4 gap-1 overflow-x-auto border-b-2 border-pedra px-4 sm:mx-0 sm:px-0 print:hidden">
-  {abas.map((a) => (
-    <a
-      role="tab"
-      id={`aba-${a.id}`}
-      data-aba={a.id}
-      aria-controls={`painel-${a.id}`}
-      aria-selected={a.id === ativa ? 'true' : 'false'}
-      href={href(a.id)}
-      class:list={[
-        'relative -mb-[2px] inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap border-b-[3px] px-4 text-sm font-bold',
-        a.id === ativa ? 'border-nioaque-red text-ink' : 'border-transparent text-ink-soft hover:border-pedra-escura hover:text-ink',
-      ]}
-    >
-      {a.label}
-    </a>
-  ))}
+<nav id="abas" data-abas aria-labelledby="h-temas" class="mb-4 scroll-mt-4 print:hidden">
+  <h2 id="h-temas" class="font-editorial text-xl font-extrabold text-ink">O que você quer ver?</h2>
+  <p class="mb-3 text-sm text-ink-soft">Toque em um tema para abrir os detalhes.</p>
+  <ul class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+    {abas.map((a) => (
+      <li>
+        <a
+          id={`aba-${a.id}`}
+          data-aba={a.id}
+          aria-controls={`painel-${a.id}`}
+          aria-current={a.id === ativa ? 'true' : undefined}
+          href={href(a.id)}
+          class="group flex h-full min-h-[44px] flex-col gap-2 rounded-[4px] border border-pedra bg-branco p-3 hover:border-nioaque-green aria-[current=true]:border-2 aria-[current=true]:border-nioaque-green aria-[current=true]:bg-nioaque-green-50 aria-[current=true]:p-[11px]"
+        >
+          <span class="flex h-10 w-10 items-center justify-center rounded-[4px] bg-nioaque-green-50 text-nioaque-green-dark group-aria-[current=true]:bg-nioaque-green group-aria-[current=true]:text-white">
+            <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES[a.icone] ?? ICONES.pizza} /></svg>
+          </span>
+          <span class="font-editorial text-base font-extrabold leading-tight text-ink">{a.label}</span>
+          <span class="text-xs leading-snug text-ink-soft">{a.desc}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
 </nav>
+
+<div id="secao" class="mb-4 flex scroll-mt-4 items-center justify-between gap-3 border-b-2 border-nioaque-red pb-2 print:hidden">
+  <p class="min-w-0">
+    <span class="block text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">Você está vendo</span>
+    <strong data-secao-nome class="block font-editorial text-lg font-extrabold leading-tight text-ink">{nomeAtiva}</strong>
+  </p>
+  <a href="#abas" class="inline-flex min-h-[44px] shrink-0 items-center text-sm font-semibold text-nioaque-green-dark underline">Trocar tema</a>
+</div>
 
 <script>
   const nav = document.querySelector<HTMLElement>('[data-abas]');
   if (nav) {
     const abas = [...nav.querySelectorAll<HTMLAnchorElement>('[data-aba]')];
     const painel = (id: string) => document.querySelector<HTMLElement>(`[data-painel="${id}"]`);
+    const nome = document.querySelector<HTMLElement>('[data-secao-nome]');
     const ativar = (id: string, empurrar: boolean) => {
       if (!painel(id)) return;
       for (const a of abas) {
         const ativa = a.dataset.aba === id;
-        a.setAttribute('aria-selected', String(ativa));
-        a.classList.toggle('border-nioaque-red', ativa);
-        a.classList.toggle('text-ink', ativa);
-        a.classList.toggle('border-transparent', !ativa);
-        a.classList.toggle('text-ink-soft', !ativa);
+        if (ativa) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+        if (ativa && nome) nome.textContent = a.querySelector('.font-editorial')?.textContent ?? '';
         const p = painel(a.dataset.aba ?? '');
         if (p) p.hidden = !ativa;
       }
@@ -58,6 +82,7 @@ const href = (id: string) => {
         const u = new URL(location.href);
         u.searchParams.set('aba', id);
         history.replaceState(null, '', u.pathname + u.search);
+        document.getElementById('secao')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     };
     for (const a of abas) {
