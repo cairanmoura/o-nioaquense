@@ -29,7 +29,7 @@ const nomeAtiva = abas.find((a) => a.id === ativa)?.label ?? '';
 ---
 
 <nav id="abas" data-abas aria-labelledby="h-temas" class="mb-4 scroll-mt-4 print:hidden">
-  <h2 id="h-temas" class="font-editorial text-xl font-extrabold text-ink">O que você quer ver?</h2>
+  <h2 id="h-temas" class="text-base font-bold text-ink">O que você quer ver?</h2>
   <p class="mb-3 text-sm text-ink-soft">Toque em um tema para abrir os detalhes.</p>
   <ul class="grid grid-cols-2 gap-2 lg:grid-cols-4">
     {abas.map((a) => (
@@ -45,7 +45,7 @@ const nomeAtiva = abas.find((a) => a.id === ativa)?.label ?? '';
           <span class="flex h-10 w-10 items-center justify-center rounded-[4px] bg-nioaque-green-50 text-nioaque-green-dark group-aria-[current=true]:bg-nioaque-green group-aria-[current=true]:text-white">
             <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={ICONES[a.icone] ?? ICONES.pizza} /></svg>
           </span>
-          <span class="font-editorial text-base font-extrabold leading-tight text-ink">{a.label}</span>
+          <span data-rotulo-aba class="text-base font-bold leading-tight text-ink">{a.label}</span>
           <span class="text-xs leading-snug text-ink-soft">{a.desc}</span>
         </a>
       </li>
@@ -56,7 +56,7 @@ const nomeAtiva = abas.find((a) => a.id === ativa)?.label ?? '';
 <div id="secao" class="mb-4 flex scroll-mt-4 items-center justify-between gap-3 border-b-2 border-nioaque-red pb-2 print:hidden">
   <p class="min-w-0">
     <span class="block text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">Você está vendo</span>
-    <strong data-secao-nome class="block font-editorial text-lg font-extrabold leading-tight text-ink">{nomeAtiva}</strong>
+    <strong data-secao-nome class="block text-base font-bold leading-tight text-ink">{nomeAtiva}</strong>
   </p>
   <a href="#abas" class="inline-flex min-h-[44px] shrink-0 items-center text-sm font-semibold text-nioaque-green-dark underline">Trocar tema</a>
 </div>
@@ -73,7 +73,7 @@ const nomeAtiva = abas.find((a) => a.id === ativa)?.label ?? '';
         const ativa = a.dataset.aba === id;
         if (ativa) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');
-        if (ativa && nome) nome.textContent = a.querySelector('.font-editorial')?.textContent ?? '';
+        if (ativa && nome) nome.textContent = a.querySelector('[data-rotulo-aba]')?.textContent ?? '';
         const p = painel(a.dataset.aba ?? '');
         if (p) p.hidden = !ativa;
       }
