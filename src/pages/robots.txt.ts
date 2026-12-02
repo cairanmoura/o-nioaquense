@@ -23,6 +23,8 @@ Disallow: /api/
 
 # Paginas internas
 Disallow: /busca
+# Combinacoes de filtro de /materias (cada uma custa um render)
+Disallow: /materias?*
 
 # Google Noticias
 User-agent: Googlebot-News

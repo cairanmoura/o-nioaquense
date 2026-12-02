@@ -685,7 +685,18 @@ const INDEX_COLUMNS = 'id,title,subtitle,slug,scope,local_tags,category_label,ta
  * Indice leve (sem corpo, resumo nem foto) de TODAS as materias publicadas, mais novas primeiro.
  * Serve para filtrar, contar e buscar sem o teto do feed da home.
  */
+/** Indice em memoria do isolate: evita ate 10 consultas ao Supabase por render. */
+let indexMemo: { at: number; data: Article[] } | null = null;
+const INDEX_MEMO_MS = 60_000;
+
 export async function getArticleIndex(locals: App.Locals): Promise<Article[]> {
+  if (indexMemo && Date.now() - indexMemo.at < INDEX_MEMO_MS) return indexMemo.data;
+  const data = await loadArticleIndex(locals);
+  if (data.length) indexMemo = { at: Date.now(), data };
+  return data;
+}
+
+async function loadArticleIndex(locals: App.Locals): Promise<Article[]> {
   const supabase = locals.supabase;
   if (supabase) {
     const out: Article[] = [];

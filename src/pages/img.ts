@@ -10,24 +10,34 @@ import { IMG_WIDTHS } from '../lib/img';
  * (limite gratuito, formato raro), redireciona para a imagem original.
  */
 const ORIGIN = 'https://ejlnffliojbtgpfeestj.supabase.co/storage/v1/object/public/covers/';
-const CACHE = 'public, max-age=31536000, immutable';
+// Variante p+w nunca muda de conteudo: navegador 1 ano, borda 30 dias.
+const CACHE_CONTROL = 'public, max-age=31536000, s-maxage=2592000, stale-while-revalidate=604800, immutable';
 
 export const GET: APIRoute = async ({ url, request, locals }) => {
-  const path = url.searchParams.get('p') ?? '';
+  let path = url.searchParams.get('p') ?? '';
+  // Links antigos (cache de buscadores) chegam com dupla codificacao (%2520):
+  // o searchParams ja decodificou uma vez; decodifica a segunda, uma unica vez.
+  if (path.includes('%')) {
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      return new Response('Bad request', { status: 400 });
+    }
+  }
   const w = Number(url.searchParams.get('w'));
 
-  if (!/^[\w\-./]+$/.test(path) || path.includes('..') || !(IMG_WIDTHS as readonly number[]).includes(w)) {
+  if (!/^[\w\-./ ]+$/.test(path) || path.includes('..') || !(IMG_WIDTHS as readonly number[]).includes(w)) {
     return new Response('Bad request', { status: 400 });
   }
 
-  const origin = ORIGIN + path;
+  const origin = ORIGIN + path.split('/').map(encodeURIComponent).join('/');
   const runtime = locals.runtime as unknown as { env?: { IMAGES?: any }; caches?: { default?: Cache } } | undefined;
   const images = runtime?.env?.IMAGES;
   const accept = request.headers.get('accept') ?? '';
   const format = accept.includes('image/avif') ? 'image/avif' : 'image/webp';
 
   const cache = runtime?.caches?.default;
-  const key = new Request(`${url.origin}/img?p=${encodeURIComponent(path)}&w=${w}&f=${format}`);
+  const key = new Request(`${url.origin}/img?${new URLSearchParams({ p: path, w: String(w), f: format })}`);
   const hit = await cache?.match(key);
   if (hit) return hit;
 
@@ -39,7 +49,7 @@ export const GET: APIRoute = async ({ url, request, locals }) => {
     if (!src.ok || !src.body) return fallback();
     const out = (await images.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format, quality: 78 })).response();
     const res = new Response(out.body, {
-      headers: { 'Content-Type': format, 'Cache-Control': CACHE, Vary: 'Accept', 'X-Robots-Tag': 'noindex' },
+      headers: { 'Content-Type': format, 'Cache-Control': CACHE_CONTROL, 'CDN-Cache-Control': CACHE_CONTROL, Vary: 'Accept', 'X-Robots-Tag': 'noindex' },
     });
     if (cache) await cache.put(key, res.clone());
     return res;

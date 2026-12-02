@@ -15,7 +15,16 @@ export const IMG_WIDTHS = [320, 480, 640, 800, 1200] as const;
 export function imgUrl(url: string, width: number): string {
   const m = COVERS.exec(url);
   if (!m) return url;
-  return `/img?p=${encodeURIComponent(m[1]!)}&w=${width}`;
+  // A URL do Supabase ja pode vir com %20 etc.: decodifica UMA vez e deixa o
+  // URLSearchParams codificar UMA vez (evita %2520 / "Multi-level URL encoding").
+  let path = m[1]!;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    /* sequencia invalida: usa como veio */
+  }
+  const q = new URLSearchParams({ p: path, w: String(width) });
+  return `/img?${q.toString()}`;
 }
 
 /** `srcset` com as larguras pedidas (undefined se a URL nao e' capa do Supabase). */

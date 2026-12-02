@@ -81,7 +81,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   /* ---------------------------------------------------------------- */
   /*  Cache da borda                                                    */
   /* ---------------------------------------------------------------- */
-  // /img (capas redimensionadas) define o proprio cache de 1 ano
+  // /img (capas redimensionadas) tem cache proprio no endpoint (chave p+w+formato,
+  // com Vary: Accept) e cabecalhos de 30 dias na borda / 1 ano no navegador.
+  // Passa direto para nao ser reescrito pela politica de paginas HTML.
   if (pathname === '/img') return next();
 
   const policy = policyForPath(pathname);
@@ -99,7 +101,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return applyCacheHeaders(response, policy);
   }
 
-  const cacheKey = context.request.url;
+  // /materias: so os filtros conhecidos entram na chave (ordenados), para que
+  // parametros lixo de robos nao gerem uma entrada de cache - e um render - cada.
+  let cacheKey = context.request.url;
+  if (pathname === '/materias') {
+    const keep = ['local', 'tema', 'tag', 'q', 'pagina'];
+    const q = new URLSearchParams();
+    for (const k of keep) {
+      const v = context.url.searchParams.get(k);
+      if (v) q.set(k, v.slice(0, 80));
+    }
+    cacheKey = `${context.url.origin}/materias${q.toString() ? `?${q}` : ''}`;
+  }
 
   // Quanto tempo a versao gravada ainda pode ser entregue.
   const maxStaleMs = (policy.sMaxAge + policy.staleWhileRevalidate) * 1000;
