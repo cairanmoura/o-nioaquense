@@ -128,3 +128,65 @@ export function getEdgeCache(locals: App.Locals): EdgeCache | null {
   const cache = locals.runtime?.caches?.default as unknown as EdgeCache | undefined;
   return cache ?? null;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Cache de dados (poupa o trafego de saida do Supabase)                       */
+/* -------------------------------------------------------------------------- */
+
+const dataMemo = new Map<string, { until: number; value: unknown }>();
+const dataPending = new Map<string, Promise<unknown>>();
+
+/**
+ * Resultado de consultas pesadas: memoria do isolate -> cache da borda -> `load()`.
+ * O isolate vive pouco em site pequeno; sem a borda, quase todo render voltava ao banco.
+ * `null` (falha) nunca e' guardado. A chave nao e' uma URL publica.
+ */
+export async function cachedData<T>(locals: App.Locals, key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+  const memo = dataMemo.get(key);
+  if (memo && memo.until > Date.now()) return memo.value as T;
+
+  const running = dataPending.get(key);
+  if (running) return running as Promise<T>;
+
+  const job = (async () => {
+    const edge = getEdgeCache(locals);
+    const url = `https://dados.cache.local/${encodeURIComponent(key)}`;
+
+    try {
+      const hit = await edge?.match(url);
+      if (hit) {
+        const saved = (await hit.json()) as { until: number; value: T };
+        if (saved.until > Date.now()) {
+          dataMemo.set(key, saved);
+          return saved.value;
+        }
+      }
+    } catch {
+      /* borda indisponivel: consulta direto */
+    }
+
+    const value = await load();
+    if (value === null || value === undefined) return value;
+
+    const entry = { until: Date.now() + ttlSeconds * 1000, value };
+    dataMemo.set(key, entry);
+    try {
+      await edge?.put(
+        url,
+        new Response(JSON.stringify(entry), {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, s-maxage=${ttlSeconds}` },
+        }),
+      );
+    } catch {
+      /* falha ao gravar: segue sem a borda */
+    }
+    return value;
+  })();
+
+  dataPending.set(key, job);
+  try {
+    return await job;
+  } finally {
+    dataPending.delete(key);
+  }
+}

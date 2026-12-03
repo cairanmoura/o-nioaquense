@@ -120,9 +120,9 @@ const chip = (active: boolean) =>
       <div>
         <p class="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">Onde</p>
         <nav class="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Filtrar por local">
-          <a href={href({ local: null })} class={chip(!validLocal)} aria-current={!validLocal ? 'true' : undefined}>Todos</a>
+          <a rel="nofollow" href={href({ local: null })} class={chip(!validLocal)} aria-current={!validLocal ? 'true' : undefined}>Todos</a>
           {PUBLIC_SCOPES.map((l) => (
-            <a href={href({ local: l })} class={chip(validLocal === l)} aria-current={validLocal === l ? 'true' : undefined}>
+            <a rel="nofollow" href={href({ local: l })} class={chip(validLocal === l)} aria-current={validLocal === l ? 'true' : undefined}>
               {SCOPE_NAMES[l]} <span class="text-[10px] opacity-70">{localCount(l)}</span>
             </a>
           ))}
@@ -131,12 +131,12 @@ const chip = (active: boolean) =>
       <div>
         <p class="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-muted">Tema</p>
         <nav class="no-scrollbar -mx-4 flex flex-nowrap gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Filtrar por tema">
-          <a href={href({ tema: null })} class={chip(!themeObj)} aria-current={!themeObj ? 'true' : undefined}>Todos</a>
+          <a rel="nofollow" href={href({ tema: null })} class={chip(!themeObj)} aria-current={!themeObj ? 'true' : undefined}>Todos</a>
           {CATEGORIES.filter((c) => c.slug !== 'geral').map((c) => {
             const n = themeCount(c.slug);
             return (
               (n > 0 || themeObj?.slug === c.slug) && (
-                <a href={href({ tema: c.slug })} class={chip(themeObj?.slug === c.slug)} aria-current={themeObj?.slug === c.slug ? 'true' : undefined}>
+                <a rel="nofollow" href={href({ tema: c.slug })} class={chip(themeObj?.slug === c.slug)} aria-current={themeObj?.slug === c.slug ? 'true' : undefined}>
                   {c.label} <span class="text-[10px] opacity-70">{n}</span>
                 </a>
               )
@@ -146,7 +146,7 @@ const chip = (active: boolean) =>
       </div>
       {tag && (
         <p class="text-sm text-ink-soft">
-          Etiqueta: <strong class="text-ink">{tag}</strong> · <a href={href({ tag: null })} class="font-semibold text-nioaque-red-dark hover:underline">remover</a>
+          Etiqueta: <strong class="text-ink">{tag}</strong> · <a rel="nofollow" href={href({ tag: null })} class="font-semibold text-nioaque-red-dark hover:underline">remover</a>
         </p>
       )}
     </section>

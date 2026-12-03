@@ -36,7 +36,7 @@ import {
  */
 const CANONICAL_HOST = 'onioaquense.com';
 const PREVIEW_BOTS =
-  /facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|instagram|telegrambot|twitterbot|linkedinbot|discordbot|slackbot|skypeuripreview|pinterest|redditbot|applebot|embedly|vkshare|viber|line\/|kakaotalk|snapchat|tumblr|bitlybot|google-inspectiontool|googleother/i;
+  /facebookexternalhit|facebookcatalog|whatsapp|instagram|telegrambot|twitterbot|linkedinbot|discordbot|slackbot|skypeuripreview|pinterest|redditbot|applebot|embedly|vkshare|viber|line\/|kakaotalk|snapchat|tumblr|bitlybot|google-inspectiontool|googleother/i;
 
 function canonicalRedirect(request: Request): Response | null {
   const url = new URL(request.url);
@@ -56,11 +56,26 @@ function canonicalRedirect(request: Request): Response | null {
   });
 }
 
+/**
+ * Rastreador de IA da Meta: varria todas as combinacoes de filtro de /materias e as capas,
+ * e foi o maior consumo de trafego do Supabase. Nao gera previa de link
+ * (isso e' o `facebookexternalhit`, que continua liberado).
+ */
+const BLOCKED_BOTS = /meta-externalagent/i;
+
+function blockedBot(request: Request): Response | null {
+  if (!BLOCKED_BOTS.test(request.headers.get('user-agent') ?? '')) return null;
+  if (new URL(request.url).pathname === '/robots.txt') return null;
+  return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'private, no-store' } });
+}
+
 // O manifest e' injetado pelo Astro em tempo de build.
 export function createExports(manifest: any) {
   const app = new App(manifest);
 
   const fetch = async (request: any, env: any, context: any) => {
+    const blocked = blockedBot(request);
+    if (blocked) return blocked;
     const canonical = canonicalRedirect(request);
     if (canonical) return canonical;
     return await handle(manifest, app, request, env, context);

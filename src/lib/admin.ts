@@ -65,12 +65,32 @@ interface AdminData {
   busSchedules: BusSchedule[];
 }
 
+const ADMIN_LIST_COLUMNS =
+  'id,title,subtitle,slug,summary_bullets,cover_image_url,cover_image_caption,scope,local_tags,category_label,tags,is_breaking,is_featured,featured_until,author_name,author_id,status,views_count,published_at,created_at,updated_at';
+
+/** Uma materia completa pelo id (inclusive as mais antigas que o teto de 1000 da lista). */
+async function loadArticleById(locals: App.Locals, id: string): Promise<Article | null> {
+  if (!locals.supabase) return null;
+  const { data } = await locals.supabase.from('articles').select('*').eq('id', id).maybeSingle();
+  return data ? mapArticle(data as Record<string, unknown>) : null;
+}
+
+/** Slugs que comecam igual: o bastante para escolher um livre. */
+async function slugsLike(locals: App.Locals, text: string, currentId?: string): Promise<string[]> {
+  if (!locals.supabase) return [];
+  const base = uniqueSlug(text, []);
+  const { data, error } = await locals.supabase.from('articles').select('id,slug').like('slug', `${base}%`);
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as { id: string; slug: string }[]).filter((row) => row.id !== currentId).map((row) => row.slug);
+}
+
 async function loadAll(locals: App.Locals): Promise<AdminData> {
   const supabase = locals.supabase;
 
   if (supabase) {
     const [articles, profiles, submissions, utilities, ads, busSchedules] = await Promise.all([
-      supabase.from('articles').select('*').order('created_at', { ascending: false }),
+      // sem `content`: o corpo de 1000 materias pesava ~1,5 MB a cada tela do painel
+      supabase.from('articles').select(ADMIN_LIST_COLUMNS).order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').order('full_name', { ascending: true }),
       supabase.from('reader_submissions').select('*').order('created_at', { ascending: false }),
       supabase.from('public_utilities').select('*').order('duty_date', { ascending: false }),
@@ -309,8 +329,7 @@ export async function getArticleForAdmin(
   session: AdminSession,
   id: string,
 ): Promise<Article | null> {
-  const data = await loadAll(locals);
-  const article = data.articles.find((item) => item.id === id);
+  const article = await loadArticleById(locals, id);
 
   if (!article) return null;
   if (!isAdmin(session) && article.author_id !== session.profile.id) return null;
@@ -375,8 +394,7 @@ export async function saveArticle(
     throw new ValidationError('O titulo e obrigatorio.');
   }
 
-  const data = await loadAll(locals);
-  const existing = input.id ? data.articles.find((article) => article.id === input.id) : undefined;
+  const existing = input.id ? ((await loadArticleById(locals, input.id)) ?? undefined) : undefined;
 
   // Colunista so edita materia propria
   if (existing && !isAdmin(session) && existing.author_id !== session.profile.id) {
@@ -385,8 +403,8 @@ export async function saveArticle(
 
   const { status, coerced } = resolveStatus(session, input.status);
 
-  const slug =
-    slugOrGenerate(input.slug, input.title, data.articles, existing?.id);
+  const wantedSlug = input.slug?.trim() || input.title;
+  const slug = uniqueSlug(wantedSlug, await slugsLike(locals, wantedSlug, existing?.id));
 
   const now = new Date().toISOString();
   const publishedAt =
@@ -465,28 +483,13 @@ export async function saveArticle(
   return semBanco();
 }
 
-function slugOrGenerate(
-  requested: string | null | undefined,
-  title: string,
-  articles: Article[],
-  currentId?: string,
-): string {
-  const existingSlugs = articles
-    .filter((article) => article.id !== currentId)
-    .map((article) => article.slug);
-
-  const base = requested?.trim() || title;
-  return uniqueSlug(base, existingSlugs);
-}
-
 /** Publica (aprova em 1 clique) uma materia pendente. */
 export async function publishArticle(
   locals: App.Locals,
   session: AdminSession,
   id: string,
 ): Promise<Article> {
-  const data = await loadAll(locals);
-  const article = data.articles.find((item) => item.id === id);
+  const article = await loadArticleById(locals, id);
   if (!article) throw new ValidationError('Materia nao encontrada.');
 
   if (!isAdmin(session)) {
@@ -1145,6 +1148,7 @@ export async function convertSubmissionToDraft(
   if (!submission) throw new ValidationError('Pista nao encontrada.');
 
   const title = `Pista: ${submission.neighborhood ?? 'Nioaque'}`;
+  const slugBase = `pista-${submission.neighborhood ?? 'nioaque'}`;
   const now = new Date().toISOString();
 
   const article: Article = {
@@ -1152,7 +1156,7 @@ export async function convertSubmissionToDraft(
     title,
     /* nome e telefone de quem denunciou ficam so na pista, nunca na materia */
     subtitle: 'Relato enviado ao Boca no Trombone',
-    slug: uniqueSlug(`pista-${submission.neighborhood ?? 'nioaque'}`, data.articles.map((a) => a.slug)),
+    slug: uniqueSlug(slugBase, await slugsLike(locals, slugBase)),
     summary_bullets: [],
     content:
       `<p>${escaparHtml(submission.message)}</p>` +

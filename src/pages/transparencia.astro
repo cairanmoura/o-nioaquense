@@ -4,6 +4,7 @@ import PrefeituraView from '../components/transparencia/PrefeituraView.astro';
 import CamaraView from '../components/transparencia/CamaraView.astro';
 import { createServiceClient } from '../lib/supabase/server';
 import { lerChave } from '../lib/transparencia-store';
+import { cachedData } from '../lib/cache';
 import type { ResumoReceitas } from '../lib/receitas';
 import type { ResumoFolha, ResumoFolhaCamara } from '../lib/folha';
 import { chaveResumo, chaveLista, anosPrefeitura, chaveEstado, chaveFederal, chaveIbge } from '../lib/transparencia-job';
@@ -152,7 +153,8 @@ const autSel = Astro.url.searchParams.get('autoridade') ?? '';
 const pag = Math.max(1, Number(Astro.url.searchParams.get('pag')) || 1);
 let listaPref: PrefEmpenho[] | null = null;
 if (sb && entidade === 'prefeitura' && resumoPref && (q || orgaoSel || areaSel || catSel)) {
-  listaPref = (await lerChave<PrefEmpenho[]>(sb, chaveLista(ano)))?.valor ?? [];
+  // lista com mais de 1 MB: guardada por 30 min para a busca nao baixar tudo a cada filtro
+  listaPref = (await cachedData(Astro.locals, `lista-pref-${ano}`, 1800, async () => (await lerChave<PrefEmpenho[]>(sb, chaveLista(ano)))?.valor ?? null)) ?? [];
 }
 ---
 

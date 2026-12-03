@@ -8,6 +8,7 @@
 
 import type { PostgrestFilterBuilder, SupabaseClient } from '@supabase/supabase-js';
 
+import { cachedData } from './cache';
 import { cleanTitle } from './format';
 import { isPinLive } from './cover';
 import { isAdLive } from './ads';
@@ -167,6 +168,8 @@ const LIST_COLUMNS =
 const FEED_LIMIT = 200;
 const RARE_SCOPES = ['nioaque', 'regiao', 'ms'] as const;
 const RARE_SCOPE_LIMIT = 20;
+/** Mesmo prazo do cache de pagina da home. */
+const FEED_TTL_S = 180;
 
 export interface HomeFeed {
   articles: Article[];
@@ -255,7 +258,9 @@ export async function getHomeFeed(locals: App.Locals): Promise<HomeFeed> {
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Campo_Grande' }).format(new Date());
 
     const nowIso = new Date().toISOString();
-    const [articlesBase, rareScopes, profiles, utilities, ads] = await Promise.all([
+    // Toda pagina publica passa por aqui: sem este cache, cada render baixava o feed inteiro.
+    const dados = await cachedData(locals, 'feed-v1', FEED_TTL_S, async () => {
+      const lidos = await Promise.all([
       query(
         supabase,
         'articles',
@@ -291,7 +296,10 @@ export async function getHomeFeed(locals: App.Locals): Promise<HomeFeed> {
         (q) => q.eq('active', true).order('created_at', { ascending: true }),
         normalizeAd,
       ),
-    ]);
+      ]);
+      return lidos[0]?.length ? lidos : null;
+    });
+    const [articlesBase, rareScopes, profiles, utilities, ads] = dados ?? [null, [], null, null, null];
 
     let articles = articlesBase;
     if (articles && articles.length > 0) {
@@ -685,15 +693,15 @@ const INDEX_COLUMNS = 'id,title,subtitle,slug,scope,local_tags,category_label,ta
  * Indice leve (sem corpo, resumo nem foto) de TODAS as materias publicadas, mais novas primeiro.
  * Serve para filtrar, contar e buscar sem o teto do feed da home.
  */
-/** Indice em memoria do isolate: evita ate 10 consultas ao Supabase por render. */
-let indexMemo: { at: number; data: Article[] } | null = null;
-const INDEX_MEMO_MS = 60_000;
+/** O indice completo pesa ~850 KB por leitura no Supabase: guardado por 10 min. */
+const INDEX_TTL_S = 600;
 
 export async function getArticleIndex(locals: App.Locals): Promise<Article[]> {
-  if (indexMemo && Date.now() - indexMemo.at < INDEX_MEMO_MS) return indexMemo.data;
-  const data = await loadArticleIndex(locals);
-  if (data.length) indexMemo = { at: Date.now(), data };
-  return data;
+  const data = await cachedData(locals, 'indice-v1', INDEX_TTL_S, async () => {
+    const lidas = await loadArticleIndex(locals);
+    return lidas.length ? lidas : null;
+  });
+  return data ?? [];
 }
 
 async function loadArticleIndex(locals: App.Locals): Promise<Article[]> {

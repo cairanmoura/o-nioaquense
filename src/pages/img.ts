@@ -45,7 +45,8 @@ export const GET: APIRoute = async ({ url, request, locals }) => {
   if (!images) return fallback();
 
   try {
-    const src = await fetch(origin);
+    // a original fica na borda da Cloudflare: as outras larguras e formatos nao a baixam de novo do Supabase
+    const src = await fetch(origin, { cf: { cacheEverything: true, cacheTtl: 2592000 } } as RequestInit);
     if (!src.ok || !src.body) return fallback();
     const out = (await images.input(src.body).transform({ width: w, fit: 'scale-down' }).output({ format, quality: 78 })).response();
     const res = new Response(out.body, {

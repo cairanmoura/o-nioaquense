@@ -26,6 +26,10 @@ Disallow: /busca
 # Combinacoes de filtro de /materias (cada uma custa um render)
 Disallow: /materias?*
 
+# Rastreador de IA da Meta (consumia o trafego do banco)
+User-agent: meta-externalagent
+Disallow: /
+
 # Google Noticias
 User-agent: Googlebot-News
 Allow: /noticia/
