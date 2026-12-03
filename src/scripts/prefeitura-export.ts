@@ -71,6 +71,7 @@ interface ReceitasExp {
 interface PrefExport {
   ano: number;
   periodo: string;
+  periodoTotal?: string;
   atualizadoEm: string;
   totais: { empenhado: number; liquidado: number; pago: number; qtd: number };
   pagoMensal: { porMes: number[] } | null;
@@ -108,7 +109,7 @@ function tresCaixas(ctx: Ctx, y: number, itens: [string, string, boolean][]) {
 
 function desenharResumo(ctx: Ctx, d: PrefExport, logo: HTMLImageElement | null) {
   cabecalho(ctx, logo, 'Transparência');
-  titulo(ctx, 'Despesas da Prefeitura de Nioaque', `${d.periodo} · ${d.totais.qtd.toLocaleString('pt-BR')} despesas`, 180);
+  titulo(ctx, 'Despesas da Prefeitura de Nioaque', `${d.periodoTotal ?? d.periodo} · ${d.totais.qtd.toLocaleString('pt-BR')} despesas`, 180);
   tresCaixas(ctx, 310, [
     ['Reservado', brlInt(d.totais.empenhado), false],
     ['Serviço entregue', brlInt(d.totais.liquidado), false],

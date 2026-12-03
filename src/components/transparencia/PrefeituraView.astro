@@ -4,7 +4,8 @@
  * Todos os números vêm da tabela transparencia_cache (portal oficial, SICONFI, IBGE etc.).
  */
 import PagoPorMes from './PagoPorMes.astro';
-import type { PagoMensal } from '../../lib/pago-mensal';
+import NotaTotais from './NotaTotais.astro';
+import { totaisOficiais, type PagoMensal } from '../../lib/pago-mensal';
 import FotoAutoridade from './FotoAutoridade.astro';
 import Abas from './Abas.astro';
 import ExternasView from './ExternasView.astro';
@@ -58,6 +59,9 @@ const fmtCnpj = (c: string) =>
 let ultimoMes = 0;
 if (resumo) resumo.porMes.forEach((v, i) => v > 0 && (ultimoMes = i));
 const periodo = resumo ? (ultimoMes === 0 ? `janeiro de ${ano}` : `janeiro a ${MESES_LONGOS[ultimoMes]} de ${ano}`) : String(ano);
+// total do ano: o do portal quando ja lido (o detalhamento continua vindo dos dados abertos, no `periodo`)
+const oficial = resumo ? totaisOficiais(mensal, resumo) : null;
+const periodoTotal = oficial?.doPortal && mensal ? (mensal.ultimoMes === 0 ? `janeiro de ${ano}` : `janeiro a ${MESES_LONGOS[mensal.ultimoMes]} de ${ano}`) : periodo;
 
 // custo por habitante: estimativa de população do IBGE mais recente até o ano exibido
 const pop = ibge ? ([...ibge.estimativas].filter((e) => e.ano <= ano).sort((a, b) => b.ano - a.ano)[0] ?? null) : null;
@@ -120,7 +124,8 @@ const exportData = resumo
       ano,
       periodo,
       atualizadoEm: atualizadoEm ?? resumo.atualizadoEm,
-      totais: { empenhado: resumo.totalEmpenhado, liquidado: resumo.totalLiquidado, pago: resumo.totalPago, qtd: resumo.qtd },
+      totais: { empenhado: oficial!.empenhado, liquidado: oficial!.liquidado, pago: oficial!.pago, qtd: resumo.qtd },
+      periodoTotal,
       pagoMensal: mensal,
       ultimoMes,
       categorias: (Object.keys(CATEGORIAS_PREF) as CategoriaPref[]).map((c) => ({ label: CATEGORIAS_PREF[c].label, cor: CATEGORIAS_PREF[c].cor, valor: resumo.porCategoria[c] })),
@@ -191,18 +196,19 @@ const ABAS = [
             ))}
           </nav>
         </div>
-        <p class="mt-1 font-editorial text-[clamp(1.75rem,8vw,3rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(resumo.totalPago)}</p>
+        <p class="mt-1 font-editorial text-[clamp(1.75rem,8vw,3rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(oficial!.pago)}</p>
         <p class="mt-2 text-sm text-ink">
-          {pop && <><strong class="tabular-nums">{brl(resumo.totalPago / pop.valor)}</strong> por morador · </>}<span class="text-ink-soft">{periodo}</span>
+          {pop && <><strong class="tabular-nums">{brl(oficial!.pago / pop.valor)}</strong> por morador · </>}<span class="text-ink-soft">{periodoTotal}</span>
         </p>
         <details class="mt-2">
           <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-nioaque-green-dark">Entenda este número</summary>
           <p class="text-sm text-ink-soft">
-            É o dinheiro que já saiu do cofre. Liquidado (serviço ou produto já recebido): <span class="tabular-nums">{brl(resumo.totalLiquidado)}</span>.
-            Reservado no orçamento (empenhado): <span class="tabular-nums">{brl(resumo.totalEmpenhado)}</span>. São {resumo.qtd.toLocaleString('pt-BR')} despesas.
+            É o dinheiro que já saiu do cofre. Liquidado (serviço ou produto já recebido): <span class="tabular-nums">{brl(oficial!.liquidado)}</span>.
+            Reservado no orçamento (empenhado): <span class="tabular-nums">{brl(oficial!.empenhado)}</span>. O detalhamento tem {resumo.qtd.toLocaleString('pt-BR')} despesas.
             {pop && ` O valor por morador usa a população estimada de ${pop.valor.toLocaleString('pt-BR')} (IBGE, ${pop.ano}).`}
             {atual ? ` Dados do portal oficial, atualizados toda semana (última vez em ${atual}).` : ''}
           </p>
+          {oficial!.doPortal && <NotaTotais mensal={mensal!} abertos={resumo} difere={oficial!.difere} />}
         </details>
       </section>
 
@@ -356,7 +362,7 @@ const ABAS = [
 
           <div class={`${cartao} lg:col-span-2`}>
             <h2 class={`${tituloCartao} mb-3`}>Pago por mês</h2>
-            <PagoPorMes mensal={mensal} ano={ano} totalPago={resumo.totalPago} />
+            <PagoPorMes mensal={mensal} ano={ano} />
           </div>
         </div>
       </section>

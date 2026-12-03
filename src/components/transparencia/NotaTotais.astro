@@ -1,0 +1,18 @@
+---
+/** De onde vem o total do ano e, quando as duas fontes oficiais divergem, quanto soma o detalhamento. */
+import { brl } from '../../lib/transparencia';
+import { formatDate } from '../../lib/format';
+import type { PagoMensal } from '../../lib/pago-mensal';
+
+interface Props {
+  mensal: PagoMensal;
+  abertos: { totalEmpenhado: number; totalPago: number };
+  difere: boolean;
+}
+const { mensal, abertos, difere } = Astro.props;
+---
+
+<p class="mt-2 text-xs text-ink-soft">
+  Totais da tabela “Despesa mês a mês” do portal oficial, lida em {formatDate(mensal.atualizadoEm)}.
+  {difere && ` O detalhamento por categoria e fornecedor vem da API de Dados Abertos, que soma ${brl(abertos.totalEmpenhado)} empenhados e ${brl(abertos.totalPago)} pagos.`}
+</p>

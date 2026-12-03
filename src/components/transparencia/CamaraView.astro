@@ -5,7 +5,8 @@
  */
 import ChartDonut from './ChartDonut.astro';
 import PagoPorMes from './PagoPorMes.astro';
-import type { PagoMensal } from '../../lib/pago-mensal';
+import NotaTotais from './NotaTotais.astro';
+import { totaisOficiais, type PagoMensal } from '../../lib/pago-mensal';
 import ChartCalor from './ChartCalor.astro';
 import Abas from './Abas.astro';
 import { brl, brlCurto, CATEGORIAS, MESES, MESES_LONGOS, semAcento, VEREADORES, type Categoria, type ResumoAno } from '../../lib/transparencia';
@@ -69,6 +70,9 @@ const LIMITE = 40;
 let ultimoMes = 0;
 if (resumo) resumo.porMes.forEach((v, i) => v > 0 && (ultimoMes = i));
 const periodo = resumo ? (ultimoMes === 0 ? `janeiro de ${ano}` : `janeiro a ${MESES_LONGOS[ultimoMes]} de ${ano}`) : String(ano);
+// total do ano: o do portal quando ja lido (o detalhamento continua vindo dos dados abertos, no `periodo`)
+const oficial = resumo ? totaisOficiais(mensal, resumo) : null;
+const periodoTotal = oficial?.doPortal && mensal ? (mensal.ultimoMes === 0 ? `janeiro de ${ano}` : `janeiro a ${MESES_LONGOS[mensal.ultimoMes]} de ${ano}`) : periodo;
 const pop = ibge ? ([...ibge.estimativas].filter((e) => e.ano <= ano).sort((a, b) => b.ano - a.ano)[0] ?? null) : null;
 
 const cat = (c: Categoria) => resumo?.porCategoria[c] ?? 0;
@@ -180,7 +184,8 @@ const exportData = resumo
       ano,
       periodo,
       atualizadoEm: resumo.atualizadoEm,
-      total: { empenhado: resumo.totalEmpenhado, liquidado: resumo.totalLiquidado, pago: resumo.totalPago },
+      total: { empenhado: oficial!.empenhado, liquidado: oficial!.liquidado, pago: oficial!.pago },
+      periodoTotal,
       categorias: (Object.keys(CATEGORIAS) as Categoria[]).map((c) => ({ label: CATEGORIAS[c].label, cor: CATEGORIAS[c].cor, valor: cat(c) })),
       diarias: {
         total: resumo.diariasTotal,
@@ -269,20 +274,21 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
             ))}
           </nav>
         </div>
-        <p class="mt-1 font-editorial text-[clamp(1.75rem,8vw,3rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(resumo.totalPago)}</p>
+        <p class="mt-1 font-editorial text-[clamp(1.75rem,8vw,3rem)] font-extrabold leading-none tabular-nums text-nioaque-green-dark">{brl(oficial!.pago)}</p>
         <p class="mt-2 text-sm text-ink">
-          {pop && <><strong class="tabular-nums">{brl(resumo.totalPago / pop.valor)}</strong> por morador · </>}<span class="text-ink-soft">{periodo}</span>
+          {pop && <><strong class="tabular-nums">{brl(oficial!.pago / pop.valor)}</strong> por morador · </>}<span class="text-ink-soft">{periodoTotal}</span>
         </p>
         <details class="mt-2">
           <summary class="inline-flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-nioaque-green-dark">Entenda este número</summary>
           <p class="text-sm text-ink-soft">
             É o dinheiro que já saiu do cofre. Folha e diárias pesam <strong class="tabular-nums text-ink">{pctFolhaDiarias.toFixed(1).replace('.', ',')}%</strong> do total
             (folha {pct1(cat('folha'))}% · diárias {pct1(cat('diarias'))}%).
-            Liquidado (serviço ou produto já recebido): <span class="tabular-nums">{brl(resumo.totalLiquidado)}</span>.
-            Reservado no orçamento (empenhado): <span class="tabular-nums">{brl(resumo.totalEmpenhado)}</span>. São {resumo.empenhos.length} despesas.
+            Liquidado (serviço ou produto já recebido): <span class="tabular-nums">{brl(oficial!.liquidado)}</span>.
+            Reservado no orçamento (empenhado): <span class="tabular-nums">{brl(oficial!.empenhado)}</span>. O detalhamento tem {resumo.empenhos.length} despesas.
             {pop && ` O valor por morador usa a população estimada de ${pop.valor.toLocaleString('pt-BR')} (IBGE, ${pop.ano}).`}
             {atual ? ` Dados do portal oficial, atualizados toda semana (última vez em ${atual}).` : ''}
           </p>
+          {oficial!.doPortal && <NotaTotais mensal={mensal!} abertos={resumo} difere={oficial!.difere} />}
         </details>
       </section>
 
@@ -551,7 +557,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
           </div>
           <div class={cartao}>
             <h2 class={`${tituloCartao} mb-3`}>Pago mês a mês</h2>
-            <PagoPorMes mensal={mensal} ano={ano} totalPago={resumo.totalPago} />
+            <PagoPorMes mensal={mensal} ano={ano} />
           </div>
         </div>
         <p class="mt-3 text-xs text-ink-soft">

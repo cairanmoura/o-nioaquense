@@ -6,6 +6,10 @@
  * isso a divisao por mes vem da tabela "Despesa mes a mes" da pagina publica de
  * Despesas do portal oficial. A consulta e' a mesma que a pagina faz: abre a
  * pagina, recebe a sessao anonima e pede a tabela.
+ *
+ * A mesma tabela da' os totais oficiais do ano (empenhado, liquidado e pago): a
+ * API de Dados Abertos deixa empenhos de fora (conferido em 03/12/2026: quatro da
+ * Camara), entao no total vale o numero do portal.
  */
 import { ENTIDADE } from './transparencia';
 import { ENTIDADE_PREFEITURA } from './prefeitura';
@@ -24,6 +28,18 @@ export interface PagoMensal {
   /** indice do ultimo mes com valor pago */
   ultimoMes: number;
   total: number;
+  /** totais do ano na mesma tabela (ausentes em leituras antigas) */
+  empenhado?: number;
+  liquidado?: number;
+}
+
+/** Totais do ano: os do portal quando ja lidos; senao os somados da API de Dados Abertos. */
+export function totaisOficiais(m: PagoMensal | null, abertos: { totalEmpenhado: number; totalLiquidado: number; totalPago: number }) {
+  const base = { empenhado: abertos.totalEmpenhado, liquidado: abertos.totalLiquidado, pago: abertos.totalPago };
+  if (!m || m.empenhado === undefined || m.liquidado === undefined) return { ...base, doPortal: false, difere: false };
+  const t = { empenhado: m.empenhado, liquidado: m.liquidado, pago: m.total };
+  const difere = (['empenhado', 'liquidado', 'pago'] as const).some((k) => Math.abs(t[k] - base[k]) >= 1);
+  return { ...t, doPortal: true, difere };
 }
 
 export const chaveMensal = (entidade: EntidadeMensal, ano: number) => `mensal:${entidade}:${ano}`;
@@ -52,13 +68,19 @@ export async function buscarPagoMensal(entidade: EntidadeMensal, ano: number): P
 export function montarPagoMensal(linhas: unknown): PagoMensal | null {
   if (!Array.isArray(linhas)) return null;
   const porMes = Array<number>(12).fill(0);
-  for (const l of linhas as { mes?: unknown; pago?: unknown }[]) {
+  let empenhado = 0;
+  let liquidado = 0;
+  const numero = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  for (const l of linhas as { mes?: unknown; pago?: unknown; empenhado?: unknown; liquidado?: unknown }[]) {
     const { mes, pago } = l ?? {};
     // formato inesperado: melhor nao publicar nada do que publicar pela metade
-    if (typeof mes !== 'number' || !Number.isInteger(mes) || mes < 1 || mes > 12 || typeof pago !== 'number' || !Number.isFinite(pago)) return null;
+    if (!numero(mes) || !Number.isInteger(mes) || mes < 1 || mes > 12 || !numero(pago) || !numero(l.empenhado) || !numero(l.liquidado)) return null;
     porMes[mes - 1] = pago;
+    empenhado += l.empenhado;
+    liquidado += l.liquidado;
   }
   const ultimoMes = porMes.reduce((u, v, i) => (v > 0 ? i : u), -1);
   if (ultimoMes < 0) return null;
-  return { atualizadoEm: new Date().toISOString(), porMes, ultimoMes, total: Math.round(porMes.reduce((s, v) => s + v, 0) * 100) / 100 };
+  const centavos = (v: number) => Math.round(v * 100) / 100;
+  return { atualizadoEm: new Date().toISOString(), porMes, ultimoMes, total: centavos(porMes.reduce((s, v) => s + v, 0)), empenhado: centavos(empenhado), liquidado: centavos(liquidado) };
 }

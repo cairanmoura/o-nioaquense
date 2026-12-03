@@ -20,6 +20,7 @@ interface VereadorExport {
 interface ExportData {
   ano: number;
   periodo: string;
+  periodoTotal?: string;
   atualizadoEm: string;
   total: { empenhado: number; liquidado: number; pago: number };
   categorias: { label: string; cor: string; valor: number }[];
@@ -184,7 +185,7 @@ function caixa(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h
 
 async function desenharResumo(ctx: CanvasRenderingContext2D, d: ExportData, logo: HTMLImageElement | null, fotos: Map<string, HTMLImageElement | null>) {
   cabecalho(ctx, logo, 'Transparência');
-  titulo(ctx, 'Despesas da Câmara de Nioaque', d.periodo, 180);
+  titulo(ctx, 'Despesas da Câmara de Nioaque', d.periodoTotal ?? d.periodo, 180);
 
   // Totais
   const bw = (W - 108 - 40) / 3;

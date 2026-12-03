@@ -35,6 +35,8 @@ export interface DadosCamara {
   categorias: Fatia[];
   /** pago por data do pagamento (tabela do portal); null = ainda nao sincronizado */
   pagoMensal: PagoMensal | null;
+  /** periodo dos totais do ano (tabela do portal); o detalhamento usa `periodo` */
+  periodoTotal?: string;
   ultimoMes: number;
   diarias: { total: number; quantidade: number; vereadoresTotal: number; equipeTotal: number; equipeQtd: number };
   producao?: {
@@ -69,6 +71,8 @@ export interface DadosPrefeitura {
   totais: { empenhado: number; liquidado: number; pago: number; qtd: number };
   /** pago por data do pagamento (tabela do portal); null = ainda nao sincronizado */
   pagoMensal: PagoMensal | null;
+  /** periodo dos totais do ano (tabela do portal); o detalhamento usa `periodo` */
+  periodoTotal?: string;
   ultimoMes: number;
   categorias: Fatia[];
   licitacao: { com: number; sem: number };
@@ -552,6 +556,9 @@ function mesAMes(orgao: string, d: { ano: number; pagoMensal: PagoMensal | null 
   ];
 }
 
+/** Rodape das laminas com o total do ano: o periodo e' o do total. */
+const rTotal = (r: Rodape, d: { periodo: string; periodoTotal?: string }): Rodape => ({ ...r, quando: r.quando.replace(d.periodo, d.periodoTotal ?? d.periodo) });
+
 const ranking = (linhas: Linha[], unidade: [string, string]): ItemTabela[] => {
   const max = Math.max(...linhas.map((l) => l.valor), 1);
   return linhas.map((l) => ({
@@ -679,13 +686,13 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
     id: 'camara-resumo',
     nome: 'Quanto a Câmara gastou',
     laminas: [
-      capa({ orgao, pergunta: 'Quanto a Câmara de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.total.pago), periodo: d.periodo, extras: [['Empenhado', `R$ ${curto(d.total.empenhado)}`], ['Liquidado', `R$ ${curto(d.total.liquidado)}`]], r }),
-      etapas(orgao, d.periodo, d.total, r),
+      capa({ orgao, pergunta: 'Quanto a Câmara de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.total.pago), periodo: d.periodoTotal ?? d.periodo, extras: [['Empenhado', `R$ ${curto(d.total.empenhado)}`], ['Liquidado', `R$ ${curto(d.total.liquidado)}`]], r: rTotal(r, d) }),
+      etapas(orgao, d.periodoTotal ?? d.periodo, d.total, rTotal(r, d)),
       rosca(orgao, 'Para onde foi o dinheiro', `Valores pagos · ${d.periodo}`, d.categorias, r),
       ...mesAMes(orgao, d, r),
       final(r, NOTA_GERAL),
     ],
-    legenda: legendaDe('Quanto a Câmara de Nioaque pagou?', `${brl(d.total.pago)} pagos, ${d.periodo}.`, r),
+    legenda: legendaDe('Quanto a Câmara de Nioaque pagou?', `${brl(d.total.pago)} pagos, ${d.periodoTotal ?? d.periodo}.`, rTotal(r, d)),
   });
 
   /* 5. contratos, fornecedores e licitacoes */
@@ -723,15 +730,15 @@ export function pautasPrefeitura(d: DadosPrefeitura): Pauta[] {
     id: 'prefeitura-resumo',
     nome: 'Quanto a Prefeitura gastou',
     laminas: [
-      capa({ orgao, pergunta: 'Quanto a Prefeitura de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.totais.pago), periodo: d.periodo, extras: [['Empenhado', `R$ ${curto(d.totais.empenhado)}`], ['Liquidado', `R$ ${curto(d.totais.liquidado)}`], ['Despesas', num(d.totais.qtd)]], r }),
-      etapas(orgao, d.periodo, d.totais, r),
+      capa({ orgao, pergunta: 'Quanto a Prefeitura de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.totais.pago), periodo: d.periodoTotal ?? d.periodo, extras: [['Empenhado', `R$ ${curto(d.totais.empenhado)}`], ['Liquidado', `R$ ${curto(d.totais.liquidado)}`], ['Despesas', num(d.totais.qtd)]], r: rTotal(r, d) }),
+      etapas(orgao, d.periodoTotal ?? d.periodo, d.totais, rTotal(r, d)),
       rosca(orgao, 'Para onde foi o dinheiro', `Valores pagos · ${d.periodo}`, d.categorias, r),
       ...mesAMes(orgao, d, r),
       ...tabela(orgao, 'Gasto por secretaria', `Valores pagos · ${d.periodo}`, ranking(d.secretarias.slice(0, 8), ['despesa', 'despesas']), r, { numerar: true }),
       ...tabela(orgao, 'Gasto por área', `Valores pagos · ${d.periodo}`, ranking(d.areas.slice(0, 8), ['despesa', 'despesas']), r, { numerar: true }),
       final(r, NOTA_GERAL),
     ],
-    legenda: legendaDe('Quanto a Prefeitura de Nioaque pagou?', `${brl(d.totais.pago)} pagos, ${d.periodo}.`, r),
+    legenda: legendaDe('Quanto a Prefeitura de Nioaque pagou?', `${brl(d.totais.pago)} pagos, ${d.periodoTotal ?? d.periodo}.`, rTotal(r, d)),
   });
 
   if (d.escalao.length && d.ano >= INICIO_DO_MANDATO) {
