@@ -9,6 +9,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   alvosCamara,
   anoAtual,
+  brNumber,
   buscarBruto,
   buscarDetalheApi,
   COD_CAMARA,
@@ -165,6 +166,10 @@ export async function transparenciaCron(sb: SupabaseClient, queue: any): Promise
 /* -------------------------------------------------------------------------- */
 
 type Guardado = Detalhe | 'x';
+
+/** Indice (0 a 11) do ultimo mes com valor pago; -1 quando nao ha nenhum. */
+const ultimoMesPago = (porMes: number[]) => porMes.reduce((u, v, i) => (v > 0 ? i : u), -1);
+const ultimoMesBruto = (bruto: RawEmpenho[]) => bruto.reduce((u, x) => (brNumber(x.valor_pago) > 0 ? Math.max(u, Number(x.data.slice(3, 5)) - 1) : u), -1);
 
 function compactar(d: Detalhe, guardarHistorico: boolean): Detalhe {
   return {
@@ -371,7 +376,12 @@ export async function passoTransparencia(sb: SupabaseClient, chaveFederalApi?: s
     return { continua: true, atraso: 2, info: `${nome} ${ano}: faltam ${faltam}` };
   }
 
-  // Tudo lido: calcula e guarda o resumo
+  // Tudo lido: calcula e guarda o resumo. O portal ja respondeu com uma copia antiga (meses faltando):
+  // nesse caso o resumo guardado vale mais, e a etapa e' tentada de novo.
+  const anterior = (await lerChave<{ porMes: number[] }>(sb, chaveResumo(camara ? 'camara' : 'prefeitura', ano)))?.valor;
+  if (anterior && ultimoMesBruto(bruto) < ultimoMesPago(anterior.porMes)) {
+    return falhar(`portal devolveu dados só até o mês ${ultimoMesBruto(bruto) + 1}, antes do que já está guardado (mês ${ultimoMesPago(anterior.porMes) + 1})`);
+  }
   if (camara) {
     const limpo: Record<string, Detalhe> = {};
     for (const [k, v] of Object.entries(det)) if (v !== 'x') limpo[k] = v;

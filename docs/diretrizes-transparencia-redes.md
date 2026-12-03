@@ -91,7 +91,7 @@ com `npm run redes:transparencia`:
 
 | Órgão | Pautas |
 | --- | --- |
-| Câmara | diárias de cada vereador (um quadro por pessoa); salários; quanto gastou; contratos, fornecedores e licitações |
+| Câmara | diárias de cada vereador (um quadro por pessoa); produtividade de cada vereador (proposições, leis, aprovadas e mês a mês); salários; quanto gastou; contratos, fornecedores e licitações |
 | Prefeitura | quanto gastou; diárias (e salários, quando a folha tiver valores) do prefeito, vice e secretários; fornecedores e licitações; receitas |
 
 A primeira lâmina de cada pauta serve como post de imagem única. As lâminas por autoridade só

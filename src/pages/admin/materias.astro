@@ -11,31 +11,52 @@ if (!session) return Astro.redirect('/admin/login');
 if (!isAdmin(session)) return Astro.redirect('/admin');
 
 const status = Astro.url.searchParams.get('status') ?? 'all';
-const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const q = (Astro.url.searchParams.get('q') ?? '').trim().slice(0, 80);
+const pedida = Math.max(1, Math.floor(Number(Astro.url.searchParams.get('pag')) || 1));
+const POR_PAGINA = 100;
+
+/* Busca sem diferenciar acento, no banco. Pontuacao vira "qualquer caractere" (nada a escapar no filtro). */
+const CLASSES: Record<string, string> = { a: '[aáàâãä]', e: '[eéèêë]', i: '[iíìîï]', o: '[oóòôõö]', u: '[uúùûü]', c: '[cç]', n: '[nñ]' };
+const padrao = q.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9 ]/g, '.').replace(/[aeioucn]/g, (l) => CLASSES[l]!);
 
 const supabase = Astro.locals.supabase;
-let rows: any[] = [];
+let list: any[] = [];
+let total = 0;
+let encontradas = 0;
 const counts: Record<string, number> = { published: 0, draft: 0, pending_review: 0 };
 
 if (supabase) {
-  const { data } = await supabase
-    .from('articles')
-    .select('*')
-    .order('created_at', { ascending: false })
-    .limit(300);
-  rows = data ?? [];
-  for (const r of rows) counts[r.status] = (counts[r.status] ?? 0) + 1;
+  const contar = (st?: string) => {
+    const c = supabase.from('articles').select('id', { count: 'exact', head: true });
+    return st ? c.eq('status', st) : c;
+  };
+  const buscar = (de: number) => {
+    let c = supabase.from('articles').select('*', { count: 'exact' });
+    if (status !== 'all') c = c.eq('status', status);
+    if (padrao) c = c.or(['title', 'category_label', 'source_name'].map((col) => `${col}.imatch."${padrao}"`).join(','));
+    return c
+      .order('published_at', { ascending: false, nullsFirst: true })
+      .order('created_at', { ascending: false })
+      .order('id')
+      .range(de, de + POR_PAGINA - 1);
+  };
+  const [todas, pub, rasc, rev, res] = await Promise.all([contar(), contar('published'), contar('draft'), contar('pending_review'), buscar((pedida - 1) * POR_PAGINA)]);
+  total = todas.count ?? 0;
+  counts.published = pub.count ?? 0;
+  counts.draft = rasc.count ?? 0;
+  counts.pending_review = rev.count ?? 0;
+  list = res.data ?? [];
+  encontradas = res.count ?? 0;
 }
 
-const norm = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-const dateOf = (r: any) => new Date(r.published_at ?? r.created_at ?? 0).getTime() || 0;
-const list = [...rows]
-  .sort((a, b) => dateOf(b) - dateOf(a))
-  .filter((r) => status === 'all' || r.status === status)
-  .filter((r) => !q || norm(`${r.title} ${r.category_label ?? ''} ${r.source_name ?? ''}`).includes(norm(q)));
+const paginas = Math.max(1, Math.ceil(encontradas / POR_PAGINA));
+const pag = Math.min(pedida, paginas);
+const urlPagina = (n: number) => `/admin/materias?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}${n > 1 ? `&pag=${n}` : ''}`;
+// pagina alem do fim (ex.: apos excluir em lote): volta para a ultima que existe
+if (supabase && pedida > 1 && list.length === 0) return Astro.redirect(urlPagina(encontradas ? paginas : 1));
 
 const tabs = [
-  { key: 'all', label: 'Todas', n: rows.length },
+  { key: 'all', label: 'Todas', n: total },
   { key: 'published', label: 'No ar', n: counts.published },
   { key: 'draft', label: 'Rascunhos', n: counts.draft },
   { key: 'pending_review', label: 'Em revisão', n: counts.pending_review },
@@ -79,7 +100,7 @@ const photoOf = (u: string | null) => (u && !/\.svg(\?|$)|^\/(covers|artes)/i.te
         <div id="bulk-bar" class="sticky top-2 z-20 mt-4 flex flex-wrap items-center gap-2 rounded-[4px] border border-pedra bg-branco p-2.5">
           <label class="flex items-center gap-2 px-1 text-sm font-semibold text-ink">
             <input id="sel-all" type="checkbox" class="h-5 w-5 accent-[#166A34]" />
-            Selecionar todas
+            Selecionar a página
           </label>
           <span id="sel-count" class="text-sm text-ink-muted">Nenhuma selecionada</span>
           <div class="ml-auto flex flex-wrap gap-2 text-xs font-semibold">
@@ -127,7 +148,18 @@ const photoOf = (u: string | null) => (u && !/\.svg(\?|$)|^\/(covers|artes)/i.te
         </ul>
       )
     }
-    <p class="mt-4 text-xs text-ink-muted">Mostrando as 300 mais recentes.</p>
+    {encontradas > 0 && (
+      <nav aria-label="Páginas" class="mt-4 flex flex-wrap items-center justify-between gap-2">
+        <p class="text-xs text-ink-muted">
+          {(pag - 1) * POR_PAGINA + 1} a {(pag - 1) * POR_PAGINA + list.length} de {encontradas} matérias · página {pag} de {paginas}
+        </p>
+        <div class="flex gap-2 text-sm font-semibold">
+          {pag > 1 && <a href={urlPagina(1)} class="inline-flex min-h-11 items-center rounded-[4px] border border-pedra bg-branco px-3 text-ink hover:border-nioaque-green">Início</a>}
+          {pag > 1 && <a href={urlPagina(pag - 1)} class="inline-flex min-h-11 items-center rounded-[4px] border border-pedra bg-branco px-3 text-ink hover:border-nioaque-green">Anteriores</a>}
+          {pag < paginas && <a href={urlPagina(pag + 1)} class="inline-flex min-h-11 items-center rounded-[4px] bg-ink px-3 text-white">Próximas</a>}
+        </div>
+      </nav>
+    )}
   </div>
 </AdminLayout>
 

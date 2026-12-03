@@ -133,6 +133,46 @@ const totalBase = servidores.reduce((s, x) => s + x.base, 0);
 
 const atual = atualizadoEm ? new Date(atualizadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Campo_Grande' }) : null;
 
+// producao legislativa para as artes de redes sociais (mesma contagem dos cartoes dos vereadores)
+const exportProducao = () => {
+  if (!proposicoes) return null;
+  const assinadas = proposicoes.itens.filter((p) => p.categoria !== 'parecer' && p.vereadores.length > 0 && p.data?.startsWith(String(ano)));
+  if (!assinadas.length) return null;
+  const doAno = producaoDosVereadores(assinadas);
+  const ementa = (p: PropNormalizada) => p.descricao.replace(/^\s*ementa\s*:\s*/i, '').replace(/^["'“‘]+|["'”’]+$/g, '').trim();
+  const NOMES: Record<string, string> = { PL: 'Projeto de lei', PLC: 'Projeto de lei complementar', PDL: 'Projeto de decreto', PRE: 'Projeto de resolução', REQ: 'Requerimento', IND: 'Indicação', MOC: 'Moção' };
+  /* projeto de lei mostra a ementa; nos demais o texto da fonte e' o oficio inteiro, entao vai a situacao */
+  const linha = (p: PropNormalizada) => {
+    const nome = [NOMES[p.sigla] ?? p.sigla, p.numeroReal].filter(Boolean).join(' ');
+    const extra = p.categoria === 'leis' && ementa(p) ? ementa(p).slice(0, 110) : p.situacao.replace(/^-$/, '').trim();
+    return [nome, extra].filter(Boolean).join(' · ');
+  };
+  const leis = assinadas.filter((p) => p.categoria === 'leis').length;
+  const semEmenta = assinadas.filter((p) => p.categoria === 'sem-ementa').length;
+  return {
+    atualizadoEm: proposicoes.atualizadoEm,
+    ultimaData: assinadas.reduce((m, p) => (p.data! > m ? p.data! : m), ''),
+    total: assinadas.length,
+    leis,
+    semEmenta,
+    vereadores: porVereador.map((v) => {
+      const p = doAno.get(v.slug);
+      const itens = [...(p?.itens ?? [])].sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '') || b.id - a.id);
+      const porMes = Array<number>(12).fill(0);
+      for (const i of itens) porMes[Number(i.data!.slice(5, 7)) - 1] += 1;
+      return {
+        slug: v.slug,
+        total: p?.total ?? 0,
+        leis: p?.porCategoria.leis ?? 0,
+        semEmenta: p?.porCategoria['sem-ementa'] ?? 0,
+        aprovadas: itens.filter((i) => /^aprovad/i.test(i.situacao)).length,
+        porMes,
+        lista: itens.slice(0, 9).map((i) => ({ data: i.data!, texto: linha(i) })),
+      };
+    }),
+  };
+};
+
 const exportData = resumo
   ? {
       ano,
@@ -150,6 +190,7 @@ const exportData = resumo
       },
       porMes: resumo.porMes,
       ultimoMes,
+      producao: exportProducao(),
       folha: folhaCam
         ? {
             ref: refFolha,

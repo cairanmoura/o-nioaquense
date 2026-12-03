@@ -35,6 +35,15 @@ export interface DadosCamara {
   porMes: number[];
   ultimoMes: number;
   diarias: { total: number; quantidade: number; vereadoresTotal: number; equipeTotal: number; equipeQtd: number };
+  producao?: {
+    atualizadoEm: string;
+    ultimaData: string;
+    total: number; leis: number; semEmenta: number;
+    vereadores: {
+      slug: string; total: number; leis: number; semEmenta: number; aprovadas: number;
+      porMes: number[]; lista: { data: string; texto: string }[];
+    }[];
+  } | null;
   folha: { ref: string; atualizadoEm: string; quadro: { tipo: string; qtd: number; bruto: number; liquido: number }[] } | null;
   fornecedores: Linha[];
   licitacao: { com: number; sem: number; semDetalhe: number } | null;
@@ -377,9 +386,10 @@ function tabela(orgao: string, titulo: string, sub: string, itens: ItemTabela[],
         if (it.subvalor) txt(ctx, it.subvalor, W - 78, meio + 24, SUAVE, 500, 20, 300, SANS, 'right');
         if (it.barra !== undefined) {
           ctx.fillStyle = PEDRA;
-          ctx.fillRect(x, y + alt - 24, W - 78 - x, 6);
+          const yb = y + alt - (alt < 100 ? 19 : 24); /* linha baixa: a barra desce para nao cortar o texto */
+          ctx.fillRect(x, yb, W - 78 - x, 6);
           ctx.fillStyle = VERDE;
-          ctx.fillRect(x, y + alt - 24, Math.max(it.barra > 0 ? 6 : 0, (W - 78 - x) * it.barra), 6);
+          ctx.fillRect(x, yb, Math.max(it.barra > 0 ? 6 : 0, (W - 78 - x) * it.barra), 6);
         }
       });
       if (o.nota) paragrafo(ctx, o.nota, 54, 1164, SUAVE, 22, 970, 2);
@@ -424,8 +434,10 @@ interface Pessoa {
   salarioNota: string;
   meses?: number[];
   ate?: number;
+  tituloMeses?: string;
   tituloLista: string;
-  lista: { data: string; texto: string; valor: number }[];
+  /** sem valor: a linha e' so data e texto */
+  lista: { data: string; texto: string; valor?: number }[];
   semLista: string;
 }
 
@@ -457,7 +469,7 @@ function pessoa(orgao: string, p: Pessoa, r: Rodape): Lamina {
       y = paragrafo(ctx, p.salarioNota, 54, y + 22, SUAVE, 20, 970, 2) + 14;
 
       if (p.meses) {
-        txt(ctx, 'Diárias mês a mês', 54, y + 24, TINTA, 800, 30, 600, SERIF);
+        txt(ctx, p.tituloMeses ?? 'Diárias mês a mês', 54, y + 24, TINTA, 800, 30, 600, SERIF);
         const n = p.ate ?? 12;
         const col = (W - 108) / n;
         const max = Math.max(...p.meses, 1);
@@ -487,8 +499,8 @@ function pessoa(orgao: string, p: Pessoa, r: Rodape): Lamina {
           ctx.fillRect(54, ly, W - 108, 44);
         }
         txt(ctx, dataBr(l.data), 70, ly + 30, SUAVE, 600, 22, 150);
-        txt(ctx, l.texto, 232, ly + 30, TINTA, 500, 22, 560);
-        txt(ctx, brl(l.valor), W - 70, ly + 30, TINTA, 800, 24, 220, SERIF, 'right');
+        txt(ctx, l.texto, 232, ly + 30, TINTA, 500, 22, l.valor === undefined ? W - 302 : 560);
+        if (l.valor !== undefined) txt(ctx, brl(l.valor), W - 70, ly + 30, TINTA, 800, 24, 220, SERIF, 'right');
       });
       rodape(ctx, r, posicao);
     },
@@ -542,6 +554,52 @@ const ranking = (linhas: Linha[], unidade: [string, string]): ItemTabela[] => {
   }));
 };
 
+const NOTA_PRODUCAO = 'Conta o que o portal da Câmara registra no campo Autor; proposição assinada por mais de um vereador conta para cada um. Pareceres não entram. Quantidade não mede qualidade.';
+
+function pautaProducao(d: DadosCamara, prod: NonNullable<DadosCamara['producao']>): Pauta {
+  const orgao = 'Câmara de Nioaque';
+  const ultimo = Number(prod.ultimaData.slice(5, 7)) - 1;
+  const periodo = `proposições registradas de janeiro até ${dataBr(prod.ultimaData)}`;
+  const r: Rodape = { fonte: 'Fonte: portal da Câmara Municipal de Nioaque (proposições)', quando: `${d.ano} · atualizado em ${diaDe(prod.atualizadoEm)}` };
+  const pessoas = prod.vereadores
+    .flatMap((p) => {
+      const v = d.vereadores.find((x) => x.slug === p.slug);
+      return v ? [{ ...p, nome: v.nome, cargo: v.cargo, partido: v.partido }] : [];
+    })
+    .sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome, 'pt-BR'));
+  const quadro = (titulo: string, campo: 'total' | 'leis', sub: string, detalhe: (p: (typeof pessoas)[number]) => string | undefined, nota: string) => {
+    const lista = [...pessoas].sort((a, b) => b[campo] - a[campo] || a.nome.localeCompare(b.nome, 'pt-BR'));
+    const max = Math.max(...lista.map((p) => p[campo]), 1);
+    return tabela(orgao, titulo, sub, lista.map((p) => ({ nome: p.nome, sub: `${p.cargo} · ${p.partido}`, valor: num(p[campo]), subvalor: detalhe(p), barra: p[campo] / max, foto: p.slug })), r, { porLamina: 9, nota });
+  };
+  return {
+    id: 'camara-producao',
+    nome: 'Produtividade de cada vereador',
+    laminas: [
+      capa({ orgao, pergunta: `O que cada vereador de Nioaque apresentou em ${d.ano}?`, rotulo: 'Proposições assinadas por vereadores', valor: num(prod.total), periodo: `Registradas até ${dataBr(prod.ultimaData)}`, extras: [['Leis e decretos', num(prod.leis)], ['Requerimentos sem ementa', num(prod.semEmenta)]], r }),
+      ...quadro('Produção por vereador', 'total', periodo, (p) => plural(p.aprovadas, 'aprovada', 'aprovadas'), 'Total de proposições de autoria. Pareceres não entram.'),
+      ...quadro('Projetos de lei e decretos', 'leis', periodo, () => undefined, 'Projetos de lei, lei complementar, decreto legislativo, resolução e emendas.'),
+      ...pessoas.map((p) =>
+        pessoa(orgao, {
+          slug: p.slug,
+          nome: p.nome,
+          funcao: `${p.cargo} · ${p.partido}`,
+          caixas: [[`Proposições em ${d.ano}`, num(p.total)], ['Constam como aprovadas', num(p.aprovadas)], ['Leis e decretos', num(p.leis)], ['Requerimentos sem ementa', num(p.semEmenta)]],
+          salarioNota: 'Situação conforme o portal da Câmara. Sem ementa: o portal não publica o assunto do requerimento.',
+          meses: p.porMes,
+          ate: ultimo + 1,
+          tituloMeses: 'Proposições mês a mês',
+          tituloLista: 'Registros mais recentes',
+          lista: p.lista,
+          semLista: 'Nenhuma proposição de autoria registrada neste período.',
+        }, r),
+      ),
+      final(r, NOTA_PRODUCAO),
+    ],
+    legenda: legendaDe(`O que cada vereador de Nioaque apresentou em ${d.ano}?`, `${num(prod.total)} proposições assinadas por vereadores, registradas até ${dataBr(prod.ultimaData)}. ${NOTA_PRODUCAO}`, r).replace('Gasto público não é, por si só, irregularidade. ', ''),
+  };
+}
+
 export function pautasCamara(d: DadosCamara): Pauta[] {
   const orgao = 'Câmara de Nioaque';
   const r: Rodape = { fonte: 'Fonte: Portal da Transparência da Câmara de Nioaque', quando: `${d.periodo} · atualizado em ${diaDe(d.atualizadoEm)}` };
@@ -585,7 +643,11 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
     legenda: legendaDe('Quanto cada vereador de Nioaque recebeu em diárias?', `${brl(totalVer)} em ${plural(qtdVer, 'diária', 'diárias')} pagas aos vereadores, ${d.periodo}. Arraste e veja um por um.`, r),
   });
 
-  /* 2. salarios (so vereadores nominalmente; os demais por vinculo) */
+  /* 2. producao legislativa de cada vereador */
+  const prod = d.producao;
+  if (prod && d.ano >= INICIO_DO_MANDATO) pautas.push(pautaProducao(d, prod));
+
+  /* 3. salarios (so vereadores nominalmente; os demais por vinculo) */
   const comSalario = d.vereadores.filter((v) => v.subsidio && folhaValida(v.subsidio));
   if (d.folha && comSalario.length) {
     const bruto = comSalario.reduce((s, v) => s + v.subsidio!.bruto, 0);
@@ -604,7 +666,7 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
     });
   }
 
-  /* 3. resumo geral */
+  /* 4. resumo geral */
   pautas.push({
     id: 'camara-resumo',
     nome: 'Quanto a Câmara gastou',
@@ -618,7 +680,7 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
     legenda: legendaDe('Quanto a Câmara de Nioaque pagou?', `${brl(d.total.pago)} pagos, ${d.periodo}.`, r),
   });
 
-  /* 4. contratos, fornecedores e licitacoes */
+  /* 5. contratos, fornecedores e licitacoes */
   const contratos = d.instar?.contratos ?? [];
   const licitacoes = d.instar?.licitacoes ?? [];
   const lic = d.licitacao;
