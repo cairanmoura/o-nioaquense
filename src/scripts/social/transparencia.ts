@@ -8,6 +8,7 @@
  * um dado falta na fonte, a lamina nao e' criada (ou diz que nao ha registro).
  * Cada lamina leva fonte, periodo e data de atualizacao.
  */
+import type { PagoMensal } from '../../lib/pago-mensal';
 import { PEDRA, SANS, SERIF, SUAVE, TINTA, MATA, VERDE, VERMELHO, VERMELHO_TEXTO, MESES, ajustar, brl, brlInt, caixa, cortar, fonte, fotoRosto, pct, quebrar, retArredondado, type Ctx } from '../png-kit';
 
 export const W = 1080;
@@ -32,7 +33,8 @@ export interface DadosCamara {
   atualizadoEm: string;
   total: { empenhado: number; liquidado: number; pago: number };
   categorias: Fatia[];
-  porMes: number[];
+  /** pago por data do pagamento (tabela do portal); null = ainda nao sincronizado */
+  pagoMensal: PagoMensal | null;
   ultimoMes: number;
   diarias: { total: number; quantidade: number; vereadoresTotal: number; equipeTotal: number; equipeQtd: number };
   producao?: {
@@ -65,7 +67,8 @@ export interface DadosPrefeitura {
   periodo: string;
   atualizadoEm: string;
   totais: { empenhado: number; liquidado: number; pago: number; qtd: number };
-  porMes: number[];
+  /** pago por data do pagamento (tabela do portal); null = ainda nao sincronizado */
+  pagoMensal: PagoMensal | null;
   ultimoMes: number;
   categorias: Fatia[];
   licitacao: { com: number; sem: number };
@@ -532,16 +535,21 @@ const mesParcial = (ano: number, ultimo: number, atualizadoEm: string) => {
   return d.getFullYear() === ano && d.getMonth() === ultimo;
 };
 
-function mesAMes(orgao: string, d: { ano: number; periodo: string; porMes: number[]; ultimoMes: number; atualizadoEm: string }, r: Rodape): Lamina {
-  const parcial = mesParcial(d.ano, d.ultimoMes, d.atualizadoEm);
-  return colunas(
-    orgao,
-    'Pago mês a mês',
-    d.periodo,
-    d.porMes.slice(0, d.ultimoMes + 1).map((valor, i) => ({ rotulo: MESES[i]!.toUpperCase(), valor, parcial: parcial && i === d.ultimoMes })),
-    r,
-    parcial ? `Atenção: ${MESES_LONGOS[d.ultimoMes]} ainda estava em andamento na data de atualização (barra clara).` : 'Valores pagos em cada mês, conforme o portal oficial.',
-  );
+/** Sem a tabela de pagamentos do portal a lamina nao existe: dividir por data do empenho daria meses errados. */
+function mesAMes(orgao: string, d: { ano: number; pagoMensal: PagoMensal | null }, r: Rodape): Lamina[] {
+  const m = d.pagoMensal;
+  if (!m) return [];
+  const parcial = mesParcial(d.ano, m.ultimoMes, m.atualizadoEm);
+  return [
+    colunas(
+      orgao,
+      'Pago mês a mês',
+      m.ultimoMes === 0 ? `janeiro de ${d.ano}` : `janeiro a ${MESES_LONGOS[m.ultimoMes]} de ${d.ano}`,
+      m.porMes.slice(0, m.ultimoMes + 1).map((valor, i) => ({ rotulo: MESES[i]!.toUpperCase(), valor, parcial: parcial && i === m.ultimoMes })),
+      { fonte: r.fonte, quando: `pela data do pagamento · lido em ${diaDe(m.atualizadoEm)}` },
+      parcial ? `Atenção: ${MESES_LONGOS[m.ultimoMes]} ainda estava em andamento na data da leitura (barra clara).` : 'Valores pagos em cada mês, conforme o portal oficial.',
+    ),
+  ];
 }
 
 const ranking = (linhas: Linha[], unidade: [string, string]): ItemTabela[] => {
@@ -674,7 +682,7 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
       capa({ orgao, pergunta: 'Quanto a Câmara de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.total.pago), periodo: d.periodo, extras: [['Empenhado', `R$ ${curto(d.total.empenhado)}`], ['Liquidado', `R$ ${curto(d.total.liquidado)}`]], r }),
       etapas(orgao, d.periodo, d.total, r),
       rosca(orgao, 'Para onde foi o dinheiro', `Valores pagos · ${d.periodo}`, d.categorias, r),
-      mesAMes(orgao, d, r),
+      ...mesAMes(orgao, d, r),
       final(r, NOTA_GERAL),
     ],
     legenda: legendaDe('Quanto a Câmara de Nioaque pagou?', `${brl(d.total.pago)} pagos, ${d.periodo}.`, r),
@@ -718,7 +726,7 @@ export function pautasPrefeitura(d: DadosPrefeitura): Pauta[] {
       capa({ orgao, pergunta: 'Quanto a Prefeitura de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.totais.pago), periodo: d.periodo, extras: [['Empenhado', `R$ ${curto(d.totais.empenhado)}`], ['Liquidado', `R$ ${curto(d.totais.liquidado)}`], ['Despesas', num(d.totais.qtd)]], r }),
       etapas(orgao, d.periodo, d.totais, r),
       rosca(orgao, 'Para onde foi o dinheiro', `Valores pagos · ${d.periodo}`, d.categorias, r),
-      mesAMes(orgao, d, r),
+      ...mesAMes(orgao, d, r),
       ...tabela(orgao, 'Gasto por secretaria', `Valores pagos · ${d.periodo}`, ranking(d.secretarias.slice(0, 8), ['despesa', 'despesas']), r, { numerar: true }),
       ...tabela(orgao, 'Gasto por área', `Valores pagos · ${d.periodo}`, ranking(d.areas.slice(0, 8), ['despesa', 'despesas']), r, { numerar: true }),
       final(r, NOTA_GERAL),

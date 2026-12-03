@@ -4,10 +4,11 @@
  * Só dados reais do portal oficial (despesas, detalhes dos empenhos e folha de pagamento).
  */
 import ChartDonut from './ChartDonut.astro';
-import ChartMeses from './ChartMeses.astro';
+import PagoPorMes from './PagoPorMes.astro';
+import type { PagoMensal } from '../../lib/pago-mensal';
 import ChartCalor from './ChartCalor.astro';
 import Abas from './Abas.astro';
-import { anoAtual, brl, brlCurto, CATEGORIAS, MESES, MESES_LONGOS, parts, semAcento, VEREADORES, type Categoria, type ResumoAno } from '../../lib/transparencia';
+import { brl, brlCurto, CATEGORIAS, MESES, MESES_LONGOS, semAcento, VEREADORES, type Categoria, type ResumoAno } from '../../lib/transparencia';
 import type { ResumoFolhaCamara, ServidorCamara } from '../../lib/folha';
 import type { ResumoIbge } from '../../lib/externas';
 import { formatDate } from '../../lib/format';
@@ -17,6 +18,8 @@ import type { SessaoCamara } from '../../lib/camara-sessoes';
 import { dataLocal } from '../../lib/transparencia-store';
 
 interface Props {
+  /** pago em cada mes pela data do pagamento (tabela do portal); null = ainda nao sincronizado */
+  mensal: PagoMensal | null;
   resumo: ResumoAno | null;
   folhaCam: ResumoFolhaCamara | null;
   ibge: ResumoIbge | null;
@@ -37,7 +40,7 @@ interface Props {
   /** local escolhido no filtro "quem lembra do seu bairro" */
   local: string;
 }
-const { resumo, folhaCam, ibge, ano, anos, aba, q, slugSel, atualizadoEm, ID, BASE, sessoes, proposicoes, instar, local } = Astro.props;
+const { mensal, resumo, folhaCam, ibge, ano, anos, aba, q, slugSel, atualizadoEm, ID, BASE, sessoes, proposicoes, instar, local } = Astro.props;
 
 const cartao = 'rounded-[4px] border border-pedra bg-branco p-4';
 const tituloCartao = 'font-editorial text-lg font-extrabold text-ink';
@@ -66,7 +69,6 @@ const LIMITE = 40;
 let ultimoMes = 0;
 if (resumo) resumo.porMes.forEach((v, i) => v > 0 && (ultimoMes = i));
 const periodo = resumo ? (ultimoMes === 0 ? `janeiro de ${ano}` : `janeiro a ${MESES_LONGOS[ultimoMes]} de ${ano}`) : String(ano);
-const mesAndamento = resumo && ano === anoAtual() && ultimoMes === Number(parts().month) - 1 ? ultimoMes : undefined;
 const pop = ibge ? ([...ibge.estimativas].filter((e) => e.ano <= ano).sort((a, b) => b.ano - a.ano)[0] ?? null) : null;
 
 const cat = (c: Categoria) => resumo?.porCategoria[c] ?? 0;
@@ -188,7 +190,7 @@ const exportData = resumo
         equipeQtd: resumo.diariasEquipe.quantidade,
         vereadoresTotal,
       },
-      porMes: resumo.porMes,
+      pagoMensal: mensal,
       ultimoMes,
       producao: exportProducao(),
       folha: folhaCam
@@ -549,7 +551,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
           </div>
           <div class={cartao}>
             <h2 class={`${tituloCartao} mb-3`}>Pago mês a mês</h2>
-            <ChartMeses series={[{ label: 'Pago', cor: '#166A34', valores: resumo.porMes }]} ultimoMes={ultimoMes} mesAndamento={mesAndamento} altura={220} brl={brl} descricao="Valor pago por mês" />
+            <PagoPorMes mensal={mensal} ano={ano} totalPago={resumo.totalPago} />
           </div>
         </div>
         <p class="mt-3 text-xs text-ink-soft">

@@ -73,7 +73,7 @@ interface PrefExport {
   periodo: string;
   atualizadoEm: string;
   totais: { empenhado: number; liquidado: number; pago: number; qtd: number };
-  porMes: number[];
+  pagoMensal: { porMes: number[] } | null;
   ultimoMes: number;
   categorias: { label: string; cor: string; valor: number }[];
   licitacao: { com: number; sem: number };
@@ -120,7 +120,13 @@ function desenharResumo(ctx: Ctx, d: PrefExport, logo: HTMLImageElement | null) 
 
   const yMes = fim + 24;
   secao(ctx, 'Pago mês a mês', yMes);
-  barrasMensais(ctx, d.porMes, 54, yMes + 50, W - 108, 200, VERDE, 12);
+  if (d.pagoMensal) barrasMensais(ctx, d.pagoMensal.porMes, 54, yMes + 50, W - 108, 200, VERDE, 12);
+  else {
+    ctx.fillStyle = '#5B615C';
+    ctx.font = '500 24px Chivo, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('Dados ainda não sincronizados com a fonte oficial.', 54, yMes + 130);
+  }
 
   const yLic = yMes + 50 + 200 + 28;
   secao(ctx, 'Compras: com ou sem licitação?', yLic);

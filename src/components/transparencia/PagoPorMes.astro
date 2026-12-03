@@ -1,0 +1,28 @@
+---
+/** Gráfico "Pago mês a mês" pela data do pagamento, com a fonte escrita; sem a tabela do portal, estado vazio. */
+import ChartMeses from './ChartMeses.astro';
+import { anoAtual, brl, parts } from '../../lib/transparencia';
+import type { PagoMensal } from '../../lib/pago-mensal';
+import { formatDate } from '../../lib/format';
+
+interface Props {
+  mensal: PagoMensal | null;
+  ano: number;
+  totalPago: number;
+}
+const { mensal, ano, totalPago } = Astro.props;
+const mesAndamento = mensal && ano === anoAtual() && mensal.ultimoMes === Number(parts().month) - 1 ? mensal.ultimoMes : undefined;
+const difere = mensal ? Math.abs(mensal.total - totalPago) >= 1 : false;
+---
+
+{mensal ? (
+  <>
+    <ChartMeses series={[{ label: 'Pago', cor: '#166A34', valores: mensal.porMes }]} ultimoMes={mensal.ultimoMes} mesAndamento={mesAndamento} altura={220} brl={brl} descricao="Valor pago por mês" />
+    <p class="mt-3 text-xs text-ink-soft">
+      Pela data do pagamento, conforme a tabela “Despesa mês a mês” do portal oficial, lida em {formatDate(mensal.atualizadoEm)}.
+      {difere && ` A soma dos meses é ${brl(mensal.total)}; o total pago desta página vem da API de Dados Abertos e pode diferir dessa tabela.`}
+    </p>
+  </>
+) : (
+  <p class="text-sm text-ink-soft">Dados ainda não sincronizados com a fonte oficial.</p>
+)}

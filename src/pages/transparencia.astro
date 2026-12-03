@@ -11,6 +11,7 @@ import { chaveResumo, chaveLista, anosPrefeitura, chaveEstado, chaveFederal, cha
 import type { ResumoEstado, ResumoFederal, ResumoIbge } from '../lib/externas';
 import type { ResumoPref, PrefEmpenho } from '../lib/prefeitura';
 import { anosDisponiveis, anoAtual, type ResumoAno } from '../lib/transparencia';
+import { chaveMensal, type PagoMensal } from '../lib/pago-mensal';
 import { CHAVE_INSTAR, lerProposicoesNormalizadas, type DadosInstar } from '../lib/camara-dados';
 import { lerSessoes, type SessaoCamara } from '../lib/camara-sessoes';
 
@@ -110,6 +111,7 @@ const slugSel = Astro.url.searchParams.get('vereador') ?? '';
 const localSel = Astro.url.searchParams.get('local') ?? '';
 const sb = createServiceClient(Astro.locals);
 let resumo: ResumoAno | null = null;
+let mensal: PagoMensal | null = null;
 let folhaCam: ResumoFolhaCamara | null = null;
 let resumoPref: ResumoPref | null = null;
 let receitas: ResumoReceitas | null = null;
@@ -123,6 +125,7 @@ let propsCam: Awaited<ReturnType<typeof lerProposicoesNormalizadas>> = null;
 let instarCam: DadosInstar | null = null;
 if (sb) {
   ibgeExt = (await lerChave<ResumoIbge>(sb, chaveIbge))?.valor ?? null;
+  mensal = (await lerChave<PagoMensal>(sb, chaveMensal(entidade, ano)))?.valor ?? null;
   if (entidade === 'camara') {
     const r = await lerChave<ResumoAno>(sb, chaveResumo('camara', ano));
     resumo = r?.valor ?? null;
@@ -175,6 +178,7 @@ if (sb && entidade === 'prefeitura' && resumoPref && (q || orgaoSel || areaSel |
 
     {entidade === 'prefeitura' && (
       <PrefeituraView
+        mensal={mensal}
         resumo={resumoPref}
         receitas={receitas}
         folha={folha}
@@ -199,7 +203,7 @@ if (sb && entidade === 'prefeitura' && resumoPref && (q || orgaoSel || areaSel |
     )}
 
     {entidade === 'camara' && (
-      <CamaraView resumo={resumo} folhaCam={folhaCam} ibge={ibgeExt} ano={ano} anos={anos} aba={aba} q={q} slugSel={slugSel} atualizadoEm={atualizadoEm} ID={ID} BASE={BASE} sessoes={sessoesCam} proposicoes={propsCam} instar={instarCam} local={localSel} />
+      <CamaraView mensal={mensal} resumo={resumo} folhaCam={folhaCam} ibge={ibgeExt} ano={ano} anos={anos} aba={aba} q={q} slugSel={slugSel} atualizadoEm={atualizadoEm} ID={ID} BASE={BASE} sessoes={sessoesCam} proposicoes={propsCam} instar={instarCam} local={localSel} />
     )}
 
     <!-- =============================== ATALHOS (recolhidos) =============================== -->

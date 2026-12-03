@@ -20,6 +20,7 @@ import {
   type RawEmpenho,
 } from './transparencia';
 import { buscarReceitas } from './receitas';
+import { buscarPagoMensal, chaveMensal, type PagoMensal } from './pago-mensal';
 import { buscarFolha, buscarFolhaCamara, type ResumoFolha } from './folha';
 import { buscarEstado, buscarIbge, passoFederal, type ParcialFederal } from './externas';
 import { histEscalao, histVereadores, mesclarHist } from './folha-hist';
@@ -79,7 +80,7 @@ export async function lerConfig(sb: SupabaseClient): Promise<ConfigAtualizacao> 
 /** Comeca uma rodada de atualizacao e enfileira o primeiro passo. */
 export async function iniciarRodada(sb: SupabaseClient, queue: any, origem: Estado['origem'], completa = false): Promise<Estado> {
   const atual = anoAtual();
-  const alvos: string[] = [`camara:${atual}`, `prefeitura:${atual}`, `receitas:${atual}`, `folha:${atual}`, `folhacamara:${atual}`, 'ibge:0', `estado:${atual}`, `federal:${atual}`];
+  const alvos: string[] = [`camara:${atual}`, `prefeitura:${atual}`, `mensal:${atual}`, `receitas:${atual}`, `folha:${atual}`, `folhacamara:${atual}`, 'ibge:0', `estado:${atual}`, `federal:${atual}`];
   const existentes = new Set(
     ((await sb.from('transparencia_cache').select('key').like('key', 'resumo:%')).data ?? []).map((r: { key: string }) => r.key),
   );
@@ -91,6 +92,11 @@ export async function iniciarRodada(sb: SupabaseClient, queue: any, origem: Esta
     if (a === atual) continue;
     if (completa || !extras.has(chaveEstado(a))) alvos.push(`estado:${a}`);
     if (completa || !extras.has(chaveFederal(a))) alvos.push(`federal:${a}`);
+  }
+  const mensais = new Set(((await sb.from('transparencia_cache').select('key').like('key', 'mensal:%')).data ?? []).map((r: { key: string }) => r.key));
+  for (const a of anosCamara()) {
+    const falta = !mensais.has(chaveMensal('camara', a)) || (anosPrefeitura().includes(a) && !mensais.has(chaveMensal('prefeitura', a)));
+    if (a !== atual && (completa || falta)) alvos.push(`mensal:${a}`);
   }
   const prev = await lerEstado(sb);
   const est: Estado = {
@@ -259,6 +265,23 @@ export async function passoTransparencia(sb: SupabaseClient, chaveFederalApi?: s
     if (!est.pendentes.length) est.fimEm = new Date().toISOString();
     await gravarChave(sb, 'estado', est);
     return { continua: est.pendentes.length > 0, atraso: 1, info: `folha da Câmara ${ano}: pronta` };
+  }
+  // Pago em cada mes pela data do pagamento (tabela da pagina de Despesas do portal): Camara e, nos anos dela, Prefeitura
+  if (nome === 'mensal') {
+    const entidades = anosPrefeitura().includes(ano) ? (['camara', 'prefeitura'] as const) : (['camara'] as const);
+    for (const e of entidades) {
+      const novo = await buscarPagoMensal(e, ano);
+      if (!novo) return falhar(`pago mês a mês (${e}): portal sem resposta`);
+      const guardado = (await lerChave<PagoMensal>(sb, chaveMensal(e, ano)))?.valor;
+      if (guardado && novo.ultimoMes < guardado.ultimoMes) return falhar(`pago mês a mês (${e}): portal devolveu menos meses do que já está guardado`);
+      await gravarChave(sb, chaveMensal(e, ano), novo);
+    }
+    est.pendentes.shift();
+    est.erros = 0;
+    est.ultimoErro = undefined;
+    if (!est.pendentes.length) est.fimEm = new Date().toISOString();
+    await gravarChave(sb, 'estado', est);
+    return { continua: est.pendentes.length > 0, atraso: 1, info: `pago mês a mês ${ano}: pronto` };
   }
   // Receitas: vem do Tesouro Nacional (SICONFI), sem detalhes por empenho: um passo so
   if (nome === 'receitas') {
