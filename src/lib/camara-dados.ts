@@ -297,6 +297,10 @@ export function numeroReal(p: Proposicao, sigla: string): string | null {
   if (sigla !== 'PRC') {
     const m = /\b0*(\d{1,3})\s*\/\s*(20\d{2})\b/.exec(p.titulo);
     if (m) return `${m[1]}/${m[2]}`;
+    // "INDICAÇÃO Nº 02 - ..." sem o ano: vale o numero do titulo com o ano do campo
+    const n = /\bN[º°o.]{1,2}\s*0*(\d{1,3})(?![\d/])/i.exec(p.titulo);
+    const ano = /(20\d{2})/.exec(p.numero) ?? /^(20\d{2})/.exec(p.data ?? '');
+    if (n && ano) return `${n[1]}/${ano[1]}`;
   }
   const campo = /^0*(\d{1,3})\/(20\d{2})$/.exec(p.numero.trim());
   return campo ? `${campo[1]}/${campo[2]}` : null;
@@ -389,26 +393,33 @@ export function normalizarProposicoes(brutas: Proposicao[], noticias: NoticiaCam
     };
   });
 
-  // Duplicatas: mesmo tipo + mesmo numero real + mesmos autores (a numeracao de requerimentos, indicacoes e mocoes e' por vereador).
-  // Fica a mais recente.
-  const porChave = new Map<string, PropNormalizada>();
+  // Duplicatas: mesmo tipo + mesmo numero real + mesmos autores. Fica a mais recente.
+  // Requerimentos, indicacoes e mocoes numerados igual pelo mesmo autor so sao repeticao quando tem a mesma data
+  // ou a mesma ementa: o portal tem documentos diferentes (protocolo e destinatario proprios) com numero repetido.
+  const porChave = new Map<string, PropNormalizada[]>();
   const sobras: PropNormalizada[] = [];
   let removidas = 0;
+  const ementa = (p: PropNormalizada) => sem(p.descricao).replace(/\W/g, '');
+  const repetida = (a: PropNormalizada, b: PropNormalizada) =>
+    !['REQ', 'IND', 'MOC'].includes(a.sigla) || a.data === b.data || (ementa(a) !== '' && ementa(a) === ementa(b));
   for (const p of norm) {
     if (!p.numeroReal) {
       sobras.push(p);
       continue;
     }
     const k = `${p.sigla}-${p.numeroReal}-${[...p.autores].sort().join('+')}`;
-    const atual = porChave.get(k);
-    if (!atual) porChave.set(k, p);
+    const grupo = porChave.get(k) ?? [];
+    porChave.set(k, grupo);
+    const i = grupo.findIndex((x) => repetida(x, p));
+    if (i < 0) grupo.push(p);
     else {
       removidas++;
+      const atual = grupo[i];
       const maisNova = (p.data ?? '') > (atual.data ?? '') || ((p.data ?? '') === (atual.data ?? '') && p.id > atual.id);
-      if (maisNova) porChave.set(k, p);
+      if (maisNova) grupo[i] = p;
     }
   }
-  const itens = [...porChave.values(), ...sobras].sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '') || b.id - a.id);
+  const itens = [...[...porChave.values()].flat(), ...sobras].sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '') || b.id - a.id);
   return { itens, duplicatasRemovidas: removidas, numerosCorrigidos: corrigidos, semNumero, divergencias: itens.filter((p) => p.divergencia) };
 }
 
