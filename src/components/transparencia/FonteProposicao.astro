@@ -1,0 +1,15 @@
+---
+/** Link(s) de fonte de uma proposicao. Quando ha correcao conferida em noticia oficial, mostra a noticia e o que o cadastro diz. */
+import type { PropNormalizada } from '../../lib/camara-dados';
+
+interface Props {
+  p: PropNormalizada;
+}
+const { p } = Astro.props;
+const c = p.correcao;
+const noCadastro = c?.tipo === 'situacao' ? (c.noCadastro.replace(/^-$/, '').trim() || 'sem situação') : '';
+---
+
+{!c && <a class="underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">fonte oficial</a>}
+{c?.tipo === 'inclusao' && <span><a class="underline" href={c.url} target="_blank" rel="noopener noreferrer">notícia oficial da Câmara</a> (ainda fora do cadastro de proposições)</span>}
+{c?.tipo === 'situacao' && <span><a class="underline" href={c.url} target="_blank" rel="noopener noreferrer">aprovação confirmada em notícia oficial</a> (<a class="underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">no cadastro</a>: {noCadastro})</span>}

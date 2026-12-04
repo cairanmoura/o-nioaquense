@@ -4,6 +4,7 @@ import AoVivoCamara from '../../../components/AoVivoCamara.astro';
 import YoutubePlayer from '../../../components/YoutubePlayer.astro';
 import { createServiceClient } from '../../../lib/supabase/server';
 import { lerProposicoesNormalizadas, producaoDosVereadores, type ResultadoNormalizacao } from '../../../lib/camara-dados';
+import { contarCorrecoes, notaCorrecoes } from '../../../lib/camara-correcoes';
 import { dataLocal } from '../../../lib/transparencia-store';
 import { VEREADORES } from '../../../lib/transparencia';
 import { CANAL_YOUTUBE, PORTAL_CAMARA, estadoAoVivo, lerSessoes, tipoDaSessao, tituloComDataErrada, tituloDaSessao, type SessaoCamara } from '../../../lib/camara-sessoes';
@@ -208,7 +209,7 @@ const titulo = 'Sessões da Câmara Municipal de Nioaque: ao vivo, vídeos e ata
                   Fonte: <a class="underline" href={`${PORTAL_CAMARA}/portal/proposicoes`} rel="noopener" target="_blank">portal da Câmara</a>, {props.itens.length} proposições de {ano} depois de limpar {props.duplicatasRemovidas} repetidas
                   {executivo ? `; o Executivo enviou ${executivo} projeto(s) de lei` : ''}
                   {fmtAtualizado(props.atualizadoEm) ? `. Atualizado em ${fmtAtualizado(props.atualizadoEm)}.` : '.'}
-                  Pareceres de comissão não entram na tabela.
+                  Pareceres de comissão não entram na tabela. {notaCorrecoes(contarCorrecoes(props.itens))}
                 </p>
               </>
             )}

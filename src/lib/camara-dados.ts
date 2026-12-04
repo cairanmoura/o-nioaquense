@@ -10,6 +10,7 @@
  *
  * Regra do projeto: so dado real. O que a fonte nao informa fica vazio e a pagina diz isso.
  */
+import { aplicarCorrecoes } from './camara-correcoes';
 import { gravarChave, lerChave } from './transparencia-store';
 import { PORTAL_CAMARA, chaveProposicoes, urlProposicao, type Proposicao } from './camara-sessoes';
 import { vereadorDoTexto, type VereadorCanonico } from './camara-vereadores';
@@ -283,6 +284,8 @@ export interface PropNormalizada extends Proposicao {
   texto: string;
   fonteUrl: string;
   noticiaUrl: string | null;
+  /** correcao conferida em noticia oficial (ver camara-correcoes): situacao trocada ou proposicao fora do cadastro */
+  correcao?: { tipo: 'situacao'; url: string; noCadastro: string } | { tipo: 'inclusao'; url: string };
 }
 
 const SIGLAS_LEIS = new Set(['PL', 'PLC', 'PDL', 'PRE', 'RSL', 'E-LOM', 'EMEN']);
@@ -430,7 +433,7 @@ export async function lerProposicoesNormalizadas(sb: any, ano: number): Promise<
     lerChave<{ itens: NoticiaCamara[] }>(sb, CHAVE_NOTICIAS(ano)),
   ]);
   if (!p) return null;
-  return { ...normalizarProposicoes(p.valor.itens, n?.valor.itens ?? [], ano), total: p.valor.total, atualizadoEm: p.valor.atualizadoEm };
+  return { ...aplicarCorrecoes(normalizarProposicoes(p.valor.itens, n?.valor.itens ?? [], ano), ano), total: p.valor.total, atualizadoEm: p.valor.atualizadoEm };
 }
 
 /* -------------------------------------------------------------------------- */

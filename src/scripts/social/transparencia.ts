@@ -43,6 +43,8 @@ export interface DadosCamara {
     atualizadoEm: string;
     ultimaData: string;
     total: number; leis: number; semEmenta: number;
+    /** correcoes conferidas em noticias oficiais incluidas na contagem */
+    nota?: string;
     vereadores: {
       slug: string; total: number; leis: number; semEmenta: number; aprovadas: number;
       porMes: number[]; lista: { data: string; texto: string }[];
@@ -577,9 +579,11 @@ const NOTA_PRODUCAO = 'Conta o que o portal da Câmara registra no campo Autor; 
 
 function pautaProducao(d: DadosCamara, prod: NonNullable<DadosCamara['producao']>): Pauta {
   const orgao = 'Câmara de Nioaque';
+  // com correcoes, o texto-base encurta para caber na lamina final
+  const nota = prod.nota ? `Conta o campo Autor do portal; coautoria vale para cada um. Sem pareceres. ${prod.nota} Quantidade não mede qualidade.` : NOTA_PRODUCAO;
   const ultimo = Number(prod.ultimaData.slice(5, 7)) - 1;
   const periodo = `proposições registradas de janeiro até ${dataBr(prod.ultimaData)}`;
-  const r: Rodape = { fonte: 'Fonte: portal da Câmara Municipal de Nioaque (proposições)', quando: `${d.ano} · atualizado em ${diaDe(prod.atualizadoEm)}` };
+  const r: Rodape = { fonte: `Fonte: portal da Câmara Municipal de Nioaque (proposições${prod.nota ? ' e notícias' : ''})`, quando: `${d.ano} · atualizado em ${diaDe(prod.atualizadoEm)}` };
   const pessoas = prod.vereadores
     .flatMap((p) => {
       const v = d.vereadores.find((x) => x.slug === p.slug);
@@ -615,9 +619,9 @@ function pautaProducao(d: DadosCamara, prod: NonNullable<DadosCamara['producao']
           semLista: 'Nenhuma proposição de autoria registrada neste período.',
         }, r),
       ),
-      final(r, NOTA_PRODUCAO),
+      final(r, nota),
     ],
-    legenda: legendaDe(`O que cada vereador de Nioaque apresentou em ${d.ano}?`, `${num(prod.total)} proposições assinadas por vereadores, registradas até ${dataBr(prod.ultimaData)}. ${NOTA_PRODUCAO}`, r).replace('Gasto público não é, por si só, irregularidade. ', ''),
+    legenda: legendaDe(`O que cada vereador de Nioaque apresentou em ${d.ano}?`, `${num(prod.total)} proposições assinadas por vereadores, registradas até ${dataBr(prod.ultimaData)}. ${nota}`, r).replace('Gasto público não é, por si só, irregularidade. ', ''),
   };
 }
 

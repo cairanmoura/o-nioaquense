@@ -136,7 +136,7 @@ export async function gerarRascunhoSemana(
     ['Indicações e moções', ordenadas.filter((p) => p.sigla === 'IND' || p.sigla === 'MOC')],
   ];
   const li = (p: PropNormalizada) =>
-    `<li><strong>${esc(tituloLimpo(p))}</strong>${p.descricao ? `: ${esc(ementaLimpa(p.descricao).slice(0, 240))}${ementaLimpa(p.descricao).length > 240 ? '…' : ''}` : ''} Autor: ${esc(autoresTxt(p))}${p.divergencia ? ` (o título no portal cita ${esc(vereadorPorSlug(p.divergencia)?.nome ?? '')}, mas vale o campo Autor, que confere com o PDF)` : ''}. Situação: ${esc(p.situacao || 'não informada')}. <a href="${p.fonteUrl}" target="_blank" rel="noopener noreferrer">Fonte oficial</a></li>`;
+    `<li><strong>${esc(tituloLimpo(p))}</strong>${p.descricao ? `: ${esc(ementaLimpa(p.descricao).slice(0, 240))}${ementaLimpa(p.descricao).length > 240 ? '…' : ''}` : ''} Autor: ${esc(autoresTxt(p))}${p.divergencia ? ` (o título no portal cita ${esc(vereadorPorSlug(p.divergencia)?.nome ?? '')}, mas vale o campo Autor, que confere com o PDF)` : ''}. Situação: ${esc(p.situacao || 'não informada')}. <a href="${p.correcao?.url ?? p.fonteUrl}" target="_blank" rel="noopener noreferrer">${p.correcao ? 'Notícia oficial da Câmara' : 'Fonte oficial'}</a></li>`;
   const secoes = grupos.filter(([, l]) => l.length).map(([t, l]) => `<h3>${t}</h3><ul>${l.map(li).join('')}</ul>`);
   if (leis.length) {
     secoes.push(

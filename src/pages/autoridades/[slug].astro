@@ -9,6 +9,8 @@ import { chaveResumo } from '../../lib/transparencia-job';
 import type { ResumoFolha, ResumoFolhaCamara } from '../../lib/folha';
 import { lerHist, type FolhaMes } from '../../lib/folha-hist';
 import { lerProposicoesNormalizadas, producaoDosVereadores, ROTULO_CATEGORIA, type CategoriaProducao } from '../../lib/camara-dados';
+import { contarCorrecoes, notaCorrecoes } from '../../lib/camara-correcoes';
+import FonteProposicao from '../../components/transparencia/FonteProposicao.astro';
 import { localPorId } from '../../lib/locations-nioaque';
 import { formatDate } from '../../lib/format';
 
@@ -218,7 +220,7 @@ const volta = exec ? '/transparencia?entidade=prefeitura&aba=escalao' : '/transp
           <section class="mt-8" aria-labelledby="h-prod">
             <div class="mb-3 border-l-4 border-nioaque-red pl-3">
               <h2 id="h-prod" class="font-editorial text-2xl font-extrabold text-ink">Produção legislativa em {ano}</h2>
-              <p class="text-sm text-ink-soft">Proposições registradas no portal da Câmara em nome do vereador.</p>
+              <p class="text-sm text-ink-soft">Proposições registradas no portal da Câmara em nome do vereador. {notaCorrecoes(contarCorrecoes(prod.itens))}</p>
             </div>
             <dl class="grid grid-cols-3 gap-3">
               <div class={cartao}><dt class="text-[11px] font-bold uppercase tracking-[0.1em] text-ink-soft">Leis e decretos</dt><dd class="font-editorial text-2xl font-extrabold tabular-nums text-ink">{prod.porCategoria.leis}</dd></div>
@@ -237,7 +239,8 @@ const volta = exec ? '/transparencia?entidade=prefeitura&aba=escalao' : '/transp
                   <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                     <span>{ROTULO_CATEGORIA[p.categoria]}</span>
                     {p.locais.map((id) => localPorId(id)).filter(Boolean).map((l) => <span class="rounded-[2px] bg-editorial px-1.5 py-0.5 font-semibold text-ink">{l!.nome}</span>)}
-                    <a class="font-semibold text-nioaque-green-dark underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">Ver no portal da Câmara</a>
+                    {p.correcao ? <FonteProposicao p={p} /> : <a class="font-semibold text-nioaque-green-dark underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">Ver no portal da Câmara</a>}
+                    {p.correcao && <span>Situação: {p.situacao}</span>}
                   </p>
                 </li>
               ))}

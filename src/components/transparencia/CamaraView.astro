@@ -14,6 +14,8 @@ import type { ResumoFolhaCamara, ServidorCamara } from '../../lib/folha';
 import type { ResumoIbge } from '../../lib/externas';
 import { formatDate } from '../../lib/format';
 import { ROTULO_CATEGORIA, datasDaViagem, ehTerca, producaoDosVereadores, seloDaLicitacao, selosDoContrato, ultimoRegistro, type DadosInstar, type PropNormalizada, type ResultadoNormalizacao } from '../../lib/camara-dados';
+import { contarCorrecoes, notaCorrecoes } from '../../lib/camara-correcoes';
+import FonteProposicao from './FonteProposicao.astro';
 import { GRUPOS_LOCAL, LOCAIS, localPorId, type GrupoLocal } from '../../lib/locations-nioaque';
 import type { SessaoCamara } from '../../lib/camara-sessoes';
 import { dataLocal } from '../../lib/transparencia-store';
@@ -161,6 +163,7 @@ const exportProducao = () => {
     total: assinadas.length,
     leis,
     semEmenta,
+    nota: notaCorrecoes(contarCorrecoes(assinadas)),
     vereadores: porVereador.map((v) => {
       const p = doAno.get(v.slug);
       const itens = [...(p?.itens ?? [])].sort((a, b) => (b.data ?? '').localeCompare(a.data ?? '') || b.id - a.id);
@@ -387,6 +390,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
                       ) : (
                         <span class="mt-1 block text-xs text-ink-soft">Proposições de {ano} ainda não sincronizadas.</span>
                       )}
+                      {prod && notaCorrecoes(contarCorrecoes(prod.itens)) && <span class="mt-1 block text-[11px] text-ink-soft">{notaCorrecoes(contarCorrecoes(prod.itens))}</span>}
                       {prod && prod.porCategoria['sem-ementa'] > 0 && <span class="mt-1 block text-[11px] text-ink-soft">+ {prod.porCategoria['sem-ementa']} {prod.porCategoria['sem-ementa'] === 1 ? 'requerimento' : 'requerimentos'} sem ementa publicada no portal</span>}
                     </span>
                     <span class="self-center text-ink-soft transition-transform group-open:rotate-180" aria-hidden="true">▾</span>
@@ -402,7 +406,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
                           {prod.itens.slice(0, 60).map((p) => (
                             <li class="p-2">
                               <p class="font-semibold text-ink">{p.titulo}</p>
-                              <p class="text-xs text-ink-soft">{ROTULO_CATEGORIA[p.categoria]} · {p.situacao || 'situação não informada'}{p.data ? ` · ${formatDate(p.data)}` : ''} · <a class="underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">fonte oficial</a></p>
+                              <p class="text-xs text-ink-soft">{ROTULO_CATEGORIA[p.categoria]} · {p.situacao || 'situação não informada'}{p.data ? ` · ${formatDate(p.data)}` : ''} · <FonteProposicao p={p} /></p>
                               {p.divergencia && <p class="text-xs text-ink-soft">O título cita {nomeVer(p.divergencia)}, mas vale o campo Autor do portal, que confere com o PDF.</p>}
                             </li>
                           ))}
@@ -487,7 +491,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
                       <li class="p-2.5">
                         <p class="font-semibold text-ink">{p.titulo}</p>
                         {p.descricao && <p class="text-xs leading-relaxed text-ink-soft">{p.descricao.length >= 300 ? `${p.descricao.slice(0, 280).trim()}…` : p.descricao}</p>}
-                        <p class="mt-0.5 text-xs text-ink-soft">{[...p.vereadores.map(nomeVer), ...p.outrosAutores].join(', ') || 'Autor não informado'} · {ROTULO_CATEGORIA[p.categoria]} · {p.situacao || 'situação não informada'} · <a class="underline" href={p.fonteUrl} target="_blank" rel="noopener noreferrer">fonte oficial</a></p>
+                        <p class="mt-0.5 text-xs text-ink-soft">{[...p.vereadores.map(nomeVer), ...p.outrosAutores].join(', ') || 'Autor não informado'} · {ROTULO_CATEGORIA[p.categoria]} · {p.situacao || 'situação não informada'} · <FonteProposicao p={p} /></p>
                       </li>
                     ))}
                   </ul>
@@ -609,7 +613,7 @@ const diasTxt = (n: number) => (n > 0 ? ` · ${n} ${n === 1 ? 'dia' : 'dias'}` :
               {proposicoes && (
                 <li class="py-2.5">
                   <p class="font-semibold text-ink">Qualidade dos dados das proposições</p>
-                  <p class="text-ink-soft">{proposicoes.numerosCorrigidos} {proposicoes.numerosCorrigidos === 1 ? 'número vem corrompido' : 'números vêm corrompidos'} na fonte e {proposicoes.numerosCorrigidos === 1 ? 'foi corrigido' : 'foram corrigidos'} aqui pelo título; {proposicoes.duplicatasRemovidas} {proposicoes.duplicatasRemovidas === 1 ? 'registro repetido foi contado' : 'registros repetidos foram contados'} uma só vez; {proposicoes.divergencias.length} {proposicoes.divergencias.length === 1 ? 'proposição tem' : 'proposições têm'} autor diferente entre o título e o campo Autor do portal; nesses casos o site adota o campo Autor, que confere com o PDF da proposição (conferido em 5 documentos).</p>
+                  <p class="text-ink-soft">{proposicoes.numerosCorrigidos} {proposicoes.numerosCorrigidos === 1 ? 'número vem corrompido' : 'números vêm corrompidos'} na fonte e {proposicoes.numerosCorrigidos === 1 ? 'foi corrigido' : 'foram corrigidos'} aqui pelo título; {proposicoes.duplicatasRemovidas} {proposicoes.duplicatasRemovidas === 1 ? 'registro repetido foi contado' : 'registros repetidos foram contados'} uma só vez; {proposicoes.divergencias.length} {proposicoes.divergencias.length === 1 ? 'proposição tem' : 'proposições têm'} autor diferente entre o título e o campo Autor do portal; nesses casos o site adota o campo Autor, que confere com o PDF da proposição (conferido em 5 documentos). {notaCorrecoes(contarCorrecoes(proposicoes.itens))}</p>
                 </li>
               )}
             </ul>
