@@ -129,6 +129,10 @@ export interface Lamina {
 export interface Pauta {
   id: string;
   nome: string;
+  /** o que a pauta cobre, quando nao sao as despesas do periodo geral (mostrado no painel) */
+  periodo?: string;
+  /** data da leitura da fonte desta pauta, quando diferente da leitura das despesas */
+  atualizadoEm?: string;
   laminas: Lamina[];
   legenda: string;
 }
@@ -590,6 +594,8 @@ function pautaProducao(d: DadosCamara, prod: NonNullable<DadosCamara['producao']
   return {
     id: 'camara-producao',
     nome: 'Produtividade de cada vereador',
+    periodo,
+    atualizadoEm: prod.atualizadoEm,
     laminas: [
       capa({ orgao, pergunta: `O que cada vereador de Nioaque apresentou em ${d.ano}?`, rotulo: 'Proposições assinadas por vereadores', valor: num(prod.total), periodo: `Registradas até ${dataBr(prod.ultimaData)}`, extras: [['Leis e decretos', num(prod.leis)], ['Requerimentos sem ementa', num(prod.semEmenta)]], r }),
       ...quadro('Produção por vereador', 'total', periodo, (p) => plural(p.aprovadas, 'aprovada', 'aprovadas'), 'Total de proposições de autoria. Pareceres não entram.'),
@@ -671,6 +677,8 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
     pautas.push({
       id: 'camara-salarios',
       nome: 'Salários na Câmara',
+      periodo: `folha de ${refFolha}`,
+      atualizadoEm: d.folha.atualizadoEm,
       laminas: [
         capa({ orgao, pergunta: 'Quanto ganham os vereadores?', rotulo: `Soma dos salários brutos de ${comSalario.length} vereadores no mês`, valor: brl(bruto), periodo: `Folha de ${refFolha}`, extras: [['Soma líquida', brl(liquido)], ['Vereadores na folha', num(comSalario.length)]], r: rFolha }),
         ...tabela(orgao, 'Salário de cada vereador', `Folha de ${refFolha}`, comSalario.map((v) => ({ nome: v.nome, sub: `${v.cargo} · ${v.partido}`, valor: brl(v.subsidio!.bruto), subvalor: `líquido ${brl(v.subsidio!.liquido)}`, barra: v.subsidio!.bruto / maxB, foto: v.slug })), rFolha, { porLamina: 9 }),
@@ -685,6 +693,7 @@ export function pautasCamara(d: DadosCamara): Pauta[] {
   pautas.push({
     id: 'camara-resumo',
     nome: 'Quanto a Câmara gastou',
+    periodo: `despesas de ${d.periodoTotal ?? d.periodo}`,
     laminas: [
       capa({ orgao, pergunta: 'Quanto a Câmara de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.total.pago), periodo: d.periodoTotal ?? d.periodo, extras: [['Empenhado', `R$ ${curto(d.total.empenhado)}`], ['Liquidado', `R$ ${curto(d.total.liquidado)}`]], r: rTotal(r, d) }),
       etapas(orgao, d.periodoTotal ?? d.periodo, d.total, rTotal(r, d)),
@@ -729,6 +738,7 @@ export function pautasPrefeitura(d: DadosPrefeitura): Pauta[] {
   pautas.push({
     id: 'prefeitura-resumo',
     nome: 'Quanto a Prefeitura gastou',
+    periodo: `despesas de ${d.periodoTotal ?? d.periodo}`,
     laminas: [
       capa({ orgao, pergunta: 'Quanto a Prefeitura de Nioaque pagou este ano?', rotulo: 'Total pago', valor: brl(d.totais.pago), periodo: d.periodoTotal ?? d.periodo, extras: [['Empenhado', `R$ ${curto(d.totais.empenhado)}`], ['Liquidado', `R$ ${curto(d.totais.liquidado)}`], ['Despesas', num(d.totais.qtd)]], r: rTotal(r, d) }),
       etapas(orgao, d.periodoTotal ?? d.periodo, d.totais, rTotal(r, d)),
@@ -754,6 +764,7 @@ export function pautasPrefeitura(d: DadosPrefeitura): Pauta[] {
     const pergunta = temFolha ? 'Quanto recebem o prefeito, o vice e os secretários?' : 'Quanto o prefeito, o vice e os secretários receberam em diárias e reembolsos?';
     pautas.push({
       id: 'prefeitura-escalao',
+      periodo: temFolha ? `folha de ${d.refFolha} · diárias e reembolsos de ${d.periodo}` : `diárias e reembolsos de ${d.periodo}`,
       nome: temFolha ? 'Prefeito, vice e secretários' : 'Diárias do prefeito, vice e secretários',
       laminas: [
         capa({ orgao, pergunta, rotulo: temFolha ? `Soma dos salários brutos de ${comFolha.length} autoridades no mês` : 'Diárias e reembolsos pagos no ano', valor: brl(temFolha ? bruto : reembolsos), periodo: temFolha ? `Folha de ${d.refFolha}` : d.periodo, extras: temFolha ? [['Diárias e reembolsos no ano', brl(reembolsos)], ['Autoridades', num(escalao.length)]] : [['Pagamentos', num(escalao.reduce((s, a) => s + a.qtd, 0))], ['Autoridades', num(escalao.length)]], r }),
@@ -806,6 +817,7 @@ export function pautasPrefeitura(d: DadosPrefeitura): Pauta[] {
     const rr: Rodape = { fonte: 'Fonte: Tesouro Nacional (SICONFI), declarado pela Prefeitura', quando: `${periodo} · atualizado em ${diaDe(d.atualizadoEm)}` };
     pautas.push({
       id: 'prefeitura-receitas',
+      periodo: `receitas de ${periodo}`,
       nome: 'De onde vem o dinheiro',
       laminas: [
         capa({ orgao, pergunta: 'De onde vem o dinheiro da Prefeitura?', rotulo: 'Arrecadado', valor: brl(rc.arrecadado), periodo, extras: [['Previsto no ano', `R$ ${curto(rc.previsao)}`], ['Do previsto', pct(rc.arrecadado, rc.previsao)]], r: rr }),

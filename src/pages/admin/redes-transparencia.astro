@@ -67,6 +67,7 @@ const campo = 'mt-1 min-h-11 w-full rounded-[4px] border border-pedra bg-branco 
   const marcar = el<HTMLButtonElement>('marcar');
   let pautas: Pauta[] = [];
   let imagens: ImagensT;
+  let geral = { periodo: '', atualizadoEm: '' };
   let rodada = 0;
 
   const caixas = () => [...grade.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
@@ -105,6 +106,9 @@ const campo = 'mt-1 min-h-11 w-full rounded-[4px] border border-pedra bg-branco 
     const pauta = pautaAtual();
     if (!pauta) return;
     legenda.value = pauta.legenda;
+    // cada pauta tem a sua fonte e o seu periodo: producao legislativa nao segue o periodo das despesas
+    const lido = new Date(pauta.atualizadoEm ?? geral.atualizadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Campo_Grande' });
+    estado.textContent = `Esta pauta: ${pauta.periodo ?? `despesas de ${geral.periodo}`}. Atualizado em ${lido}.`;
     pauta.laminas.forEach((lamina, i) => {
       const fig = document.createElement('figure');
       fig.className = 'flex flex-col gap-2 rounded-[4px] border border-pedra bg-branco p-3';
@@ -156,7 +160,7 @@ const campo = 'mt-1 min-h-11 w-full rounded-[4px] border border-pedra bg-branco 
       pautas = pautasDe(orgao, dados);
       pautas.forEach((p) => selPauta.add(new Option(`${p.nome} (${p.laminas.length} lâminas)`, p.id)));
       selPauta.disabled = false;
-      estado.textContent = `Período dos dados: ${dados.periodo}. Atualizado em ${new Date(dados.atualizadoEm).toLocaleDateString('pt-BR', { timeZone: 'America/Campo_Grande' })}.`;
+      geral = { periodo: dados.periodo, atualizadoEm: dados.atualizadoEm };
       montar();
     } catch (e) {
       if (minha === rodada) estado.textContent = e instanceof Error ? e.message : 'Não foi possível carregar os dados.';
